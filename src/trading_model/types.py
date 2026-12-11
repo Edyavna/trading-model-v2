@@ -1,0 +1,132 @@
+"""Immutable contracts shared by the simulator and strategies."""
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta, timezone
+from math import isfinite
+
+MOSCOW = timezone(timedelta(hours=3))
+
+
+@dataclass(frozen=True, slots=True)
+class Bar:
+    secid: str
+    start: datetime
+    end: datetime
+    open: float
+    high: float
+    low: float
+    close: float
+    volume: int
+    value_rub: float
+    synthetic: bool = False
+
+    def __post_init__(self):
+        if (self.start.utcoffset() is None or self.end.utcoffset() is None
+                or self.start >= self.end
+                or not 0 < self.low <= min(self.open, self.close)
+                <= max(self.open, self.close) <= self.high
+                or not isfinite(self.high) or not isfinite(self.value_rub)
+                or self.volume < 0 or self.value_rub < 0):
+            raise ValueError("Invalid OHLCV interval")
+
+    @property
+    def tradable(self):
+        return not self.synthetic and self.volume > 0 and self.value_rub > 0
+
+
+@dataclass(frozen=True, slots=True)
+class Instrument:
+    lot: int
+    multiplier: float = 1.0
+    futures: bool = False
+    margin_per_unit: float = 0.0
+
+    def __post_init__(self):
+        if (self.lot < 1 or self.multiplier <= 0 or self.margin_per_unit < 0
+                or not isfinite(self.multiplier) or not isfinite(self.margin_per_unit)
+                or (self.futures and self.margin_per_unit == 0)):
+            raise ValueError("Invalid lot, multiplier or margin")
+
+
+@dataclass(frozen=True, slots=True)
+class Universe:
+    effective: date
+    known: datetime
+    tickers: tuple[str, ...]
+    sectors: tuple[tuple[str, str], ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class Dividend:
+    secid: str
+    ex_date: date
+    known: datetime
+    amount: float
+
+
+@dataclass(frozen=True, slots=True)
+class ShortLimit:
+    secid: str
+    known: datetime
+    expires: datetime
+    quantity: int
+
+
+@dataclass(frozen=True, slots=True)
+class Settlement:
+    ts: datetime
+    secid: str
+    price: float
+    funding_per_unit: float = 0.0
+
+
+@dataclass(frozen=True, slots=True)
+class Roll:
+    ts: datetime
+    old: str
+    new: str
+    old_price: float
+    new_price: float
+
+
+@dataclass(frozen=True, slots=True)
+class Delisting:
+    ts: datetime
+    secid: str
+    haircut: float
+
+
+@dataclass(frozen=True, slots=True)
+class Signal:
+    secid: str
+    side: int
+    score: float
+    horizon_bars: int
+    stop_pct: float | None = None
+    take_pct: float | None = None
+
+    def __post_init__(self):
+        if self.side not in (-1, 0, 1) or not isfinite(self.score) or self.horizon_bars < 1:
+            raise ValueError("Invalid signal")
+        if any(value is not None and not 0 < value < 1
+               for value in (self.stop_pct, self.take_pct)):
+            raise ValueError("Stop and take must be positive fractions below one")
+
+
+@dataclass(frozen=True, slots=True)
+class OrderIntent:
+    ts: datetime
+    signal: Signal
+    target_qty: int
+
+
+@dataclass(frozen=True, slots=True)
+class Fill:
+    ts: datetime
+    signal_ts: datetime
+    secid: str
+    qty: int
+    price: float
+    reference: float
+    commission: float
+    notional: float
+    reason: str

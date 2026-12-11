@@ -1,0 +1,8 @@
+{
+  "development_start": "2022-06-01",
+  "development_end": "2025-12-31",
+  "market_warmup_start": "2021-01-01",
+  "holdout_start": "2026-01-01",
+  "holdout_location": "data/lockbox",
+  "universe": {"size": 40, "lookback_sessions": 60, "min_active_sessions": 57}
+}

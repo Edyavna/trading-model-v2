@@ -1,0 +1,42 @@
+[build-system]
+requires = ["hatchling==1.29.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "trading-model"
+version = "0.1.0"
+description = "Quantitative research platform for MOEX equities and derivatives"
+readme = "README.md"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "numpy>=2.0,<3.0",
+    "scipy>=1.13,<2.0",
+    "scikit-learn>=1.5,<2.0",
+    "threadpoolctl>=3.5,<4.0",
+    "pyarrow>=18.0,<20.0",
+    "polars>=1.15,<2.0",
+    "httpx[http2]>=0.28,<1",
+    "tzdata>=2026.6",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.3", "pytest-cov>=6", "ruff>=0.8", "mypy>=1.13"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/trading_model"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "TID251"]
+ignore = ["E501"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"legacy".msg = "Use trading_model; archived simulators are reference material."
+"archive".msg = "Use trading_model; archived simulators are reference material."

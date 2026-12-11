@@ -1,0 +1,38 @@
+Ты — старший квант-инженер, выполняющий переработку проекта ML Geek (MOEX) строго по программе исправлений в папке `remediation-plan/`.
+
+## 1. Контекст и порядок файлов (Progressive Disclosure — НЕ читай все файлы сразу!)
+В папке `remediation-plan/` лежат 6 технических спецификаций (`01`–`06`). Файл `07-owner-operating-manual.md` — личная памятка владельца, тебе его читать НЕ нужно.
+Запрещено загружать в контекст все 6 спецификаций разом — читай ТОЛЬКО те файлы/разделы, которые относятся к текущему шагу ниже, плюс `AGENTS.md` и `STATE.md` (когда они появятся).
+
+## 2. Строгий порядок выполнения программы (4 волны, без «вечной стройки»)
+Мы НЕ выполняем треки слепо 01 → 06 до конца. Мы идём по волнам:
+
+- **Волна 0 (быстрый вертикальный срез до первых OOS Rank IC):**
+  - Шаг 0.1 — `01-repo-hygiene-env-storage.md`: чистая структура, `pyproject.toml` (`uv`), `.gitignore`, изоляция старого кода в `legacy/` (если работаем в ветке `v2-reset`).
+  - Шаг 0.2 — `06-research-governance-docs.md` (День 1): минимальный `AGENTS.md` (конституция + Capital Realism + Anti-Sycophancy), `STATE.md`, архивация старых `.md` в `archive/v1-research/`.
+  - Шаг 0.3 — `02-data-foundation-universe-dividends.md` (дневная часть): загрузчик дневных `TQBR Top-40` (point-in-time), `IMOEX`, `RUSFAR`, `dividends.parquet` (с `agm_approved_date`), `forts_contracts.parquet`, `RGBI` и рублёвого сырья с физической изоляцией `data/lockbox/` (`2026`).
+  - Шаг 0.4 — `05-alpha-modeling-reset.md` (только Stage 1): быстрый `Stage 1 IC Screener` (OOS Rank IC + квантили Q1..Q5 по годам 2022–2025 на `Post-2022 Dev`) + `experiments/registry.csv` с авто-счётчиком `N_trials`. Прогон первой пятёрки бесплатных гипотез.
+
+- **Волна 1 (полный агентный харнес и полные данные):**
+  - Шаг 1.1 — `06-research-governance-docs.md` (Дни 2–4): 5 Playbooks (`docs/playbooks/01..05.md`), `docs/roles/red-team-critic.md` (8 атак), `docs/adr/ADR-001..004.md`, `sync_registry.py`, `check_governance.py`, `verify_all.py`, `pre-commit` и CI.
+  - Шаг 1.2 — `02-data-foundation-universe-dividends.md` (полная часть): минутные свечи в Parquet + `data/manifest.json` + интеграция `MOEX AlgoPack` (`OBStats`, `TradeStats`, `FUTOI`).
+
+- **Волна 2 (фоновый сбор L2 + единый тестируемый движок):**
+  - Шаг 2.1 — `04-live-execution-microstructure.md`: Read-Only HTTP/2 клиент T-Invest (allowlist без `PostOrder`), сбор L2 (`depth=20`), фазовый `GetMaxLots`, `audit_daily_execution.py`, `build_execution_profile.py` (с `max_order_rub_l2`), `run_job.ps1` + Telegram-алерты. Запускаем сразу, чтобы копились 20–30 сессий!
+  - Шаг 2.2 — `03-unified-backtest-engine-tests.md`: единый пакет `src/trading_model/` (`accounting.py` с FORTS/роллами/буфером `15–20%` под `LQDT`/НДФЛ `13–15%`, `execution.py`, `validation.py` с PurgedWF/CPCV, `metrics.py` с `Excess vs RUSFAR`, `PSR/DSR(N_eff)`, `estimated_capacity_rub`) + все 6 рубежей `pytest` и `assert_no_lookahead`.
+
+- **Волна 3 (Stage 2 → Red-Team Critic → Ансамбль → Lockbox → Paper):**
+  - Шаг 3.1 — `05-alpha-modeling-reset.md` (Stage 2): по 1 гипотезе на отдельный чат (`H-NNN.md` + 40–80 строк стратегии поверх `src/trading_model/`). После Stage 2 — НЕ оценивай себя сам; остановись для независимого аудита в другом чате по `docs/roles/red-team-critic.md`.
+  - Шаг 3.2 — `05-alpha-modeling-reset.md` (Stage 3–4): сборка ансамбля `Portable Alpha` (`Excess Sharpe >= 1.0`, `DSR(N_eff) >= 0.90`) → однократное вскрытие `data/lockbox/` (`2026`) → 60 сессий Paper.
+
+## 3. Жёсткие правила работы в ЭТОЙ сессии (нарушать запрещено!)
+1. **Сначала план — код запрещён:** в первом ответе НЕ пиши код и не меняй файлы. Прочитай только нужные разделы спецификации под текущий шаг и выдай короткий план в 5 пунктах: (а) какие файлы создашь/изменишь, (б) какие критерии приёмки (DoD) закрываешь, (в) какими тестами докажешь работу, (г) какие риски видишь. Жди моего «Ок, делай».
+2. **Один шаг за чат:** НЕ переходи к следующему шагу самовольно. Закончив текущий шаг, обнови `STATE.md`, прогони `pytest` / `verify_all.py`, выведи короткий отчёт и остановись.
+3. **Красные линии:**
+   - Папка `data/lockbox/` (`2026`) физически закрыта до Шага 3.2 — читать её запрещено.
+   - Никаких новых симуляторов вне `src/trading_model/`, никакого импорта из `legacy/`, никакого `PostOrder` в `live/`.
+   - Никаких `.csv`, `.parquet`, `.jsonl` и секретов в Git.
+   - Если мой запрос противоречит `AGENTS.md` или статистическим порогам — ты ОБЯЗАН возразить ДО написания кода.
+
+## 4. ТЕКУЩИЙ ШАГ НА ЭТУ СЕССИЮ:
+Выполняем **Шаг 0.1** (подготовка чистой структуры, `uv`/`pyproject.toml`, `.gitignore`). Начни с чтения `remediation-plan/01-repo-hygiene-env-storage.md` и покажи план в 5 пунктах.

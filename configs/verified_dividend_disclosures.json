@@ -1,0 +1,188 @@
+{
+  "coverage": "sample_only",
+  "events": [
+    {
+      "entity_id": "SBER",
+      "secids": [
+        "SBER",
+        "SBERP"
+      ],
+      "agm_approved_date": "2025-06-30",
+      "published_date": "2025-06-30",
+      "record_date": "2025-07-18",
+      "dividend_gross_rub": 34.84,
+      "source": "https://e-disclosure.ru/portal/event.aspx?EventId=7TGhw7-A9qkK5ErPvhXMizQ-B-B",
+      "published_at": "2025-06-30T15:31:00+03:00",
+      "meeting_kind": "annual"
+    },
+    {
+      "entity_id": "LKOH",
+      "secids": [
+        "LKOH"
+      ],
+      "agm_approved_date": "2025-05-15",
+      "published_date": "2025-05-16",
+      "record_date": "2025-06-03",
+      "dividend_gross_rub": 541,
+      "source": "https://www.e-disclosure.ru/portal/event.aspx?eventid=mIHOqHpKAEGWlWYPo8-CDhA-B-B",
+      "published_at": "2025-05-16T13:30:10+03:00",
+      "meeting_kind": "annual"
+    },
+    {
+      "entity_id": "LKOH",
+      "secids": [
+        "LKOH"
+      ],
+      "agm_approved_date": "2024-04-26",
+      "published_date": "2024-04-26",
+      "published_at": "2024-04-26T16:16:12+03:00",
+      "record_date": "2024-05-07",
+      "dividend_gross_rub": 498,
+      "source": "https://lukoil.ru/PressCenter/Pressreleases/Pressrelease/godovoe-obshchee-sobranie-aktsionerov-pao-lukoil_3",
+      "meeting_kind": "annual"
+    },
+    {
+      "entity_id": "MTSS",
+      "secids": [
+        "MTSS"
+      ],
+      "agm_approved_date": "2025-06-24",
+      "published_date": "2025-06-26",
+      "published_at": "2025-06-26T08:02:00+03:00",
+      "record_date": "2025-07-07",
+      "dividend_gross_rub": 35,
+      "source": "https://e-disclosure.ru/portal/event.aspx?EventId=aeFZseE3GUCs7sXHS7Q-A0w-B-B",
+      "meeting_kind": "annual"
+    },
+    {
+      "entity_id": "BANE",
+      "secids": [
+        "BANE",
+        "BANEP"
+      ],
+      "agm_approved_date": "2025-06-30",
+      "published_date": "2025-07-03",
+      "published_at": "2025-07-03T10:30:00+03:00",
+      "record_date": "2025-07-14",
+      "dividend_gross_rub": 147.31,
+      "source": "https://www.e-disclosure.ru/portal/event.aspx?EventId=6TKr44MVTkS1mHcsG89Seg-B-B",
+      "meeting_kind": "annual"
+    },
+    {
+      "entity_id": "ROSN",
+      "secids": [
+        "ROSN"
+      ],
+      "agm_approved_date": "2024-12-23",
+      "published_date": "2024-12-26",
+      "published_at": "2024-12-26T22:00:00+03:00",
+      "record_date": "2025-01-10",
+      "dividend_gross_rub": 36.47,
+      "source": "https://e-disclosure.ru/portal/event.aspx?EventId=PhHOAaYINkOwTaMhAUL27Q-B-B",
+      "meeting_kind": "extraordinary"
+    },
+    {
+      "entity_id": "SBER",
+      "secids": [
+        "SBER",
+        "SBERP"
+      ],
+      "agm_approved_date": "2024-06-21",
+      "published_date": "2024-06-21",
+      "published_at": "2024-06-21T12:26:00+03:00",
+      "record_date": "2024-07-11",
+      "dividend_gross_rub": 33.3,
+      "source": "https://e-disclosure.ru/portal/event.aspx?EventId=zRiMShzUjU6-CSa-AaaVI7nw-B-B",
+      "meeting_kind": "annual"
+    },
+    {
+      "entity_id": "LKOH",
+      "secids": [
+        "LKOH"
+      ],
+      "agm_approved_date": "2023-05-25",
+      "published_date": "2023-05-25",
+      "published_at": "2023-05-25T16:49:02+03:00",
+      "record_date": "2023-06-05",
+      "dividend_gross_rub": 438,
+      "source": "https://lukoil.ru/PressCenter/Pressreleases/Pressrelease/godovoe-obshchee-sobranie-aktsionerov-pao-lukoil_2",
+      "meeting_kind": "annual"
+    },
+    {
+      "entity_id": "GAZP",
+      "secids": [
+        "GAZP"
+      ],
+      "agm_approved_date": "2022-09-30",
+      "published_date": "2022-09-30",
+      "published_at": "2022-09-30T12:43:00+03:00",
+      "record_date": "2022-10-11",
+      "dividend_gross_rub": 51.03,
+      "source": "https://www.e-disclosure.ru/portal/event.aspx?EventId=T2-CRv3-A4F06Snc-Cnengp2A-B-B",
+      "meeting_kind": "extraordinary"
+    },
+    {
+      "entity_id": "MTSS",
+      "secids": [
+        "MTSS"
+      ],
+      "agm_approved_date": "2022-06-22",
+      "published_date": "2022-06-22",
+      "record_date": "2022-07-12",
+      "dividend_gross_rub": 33.85,
+      "source": "https://www.e-disclosure.ru/portal/event.aspx?EventId=fI0jZRThwEmGCJBAYbjJ-Cg-B-B",
+      "published_at": "2022-06-22T19:33:00+03:00",
+      "meeting_kind": "annual"
+    },
+    {
+      "entity_id": "GMKN",
+      "secids": [
+        "GMKN"
+      ],
+      "agm_approved_date": "2022-06-03",
+      "published_date": "2022-06-03",
+      "record_date": "2022-06-14",
+      "dividend_gross_rub": 1166.22,
+      "source": "https://nornik-upload.storage.yandexcloud.net/iblock/39b/aoli3rzvoc82ako8u5h9bz100vbuu64c/nornikel_provel_godovoe_obshchee_sobranie_aktsionerov_030622_full.pdf",
+      "meeting_kind": "annual"
+    },
+    {
+      "entity_id": "TATN",
+      "secids": [
+        "TATN",
+        "TATNP"
+      ],
+      "agm_approved_date": "2022-06-23",
+      "published_date": "2022-06-24",
+      "record_date": "2022-07-08",
+      "dividend_gross_rub": 16.14,
+      "source": "https://old.tatneft.ru/press-tsentr/press-relizi/more/8842?lang=ru",
+      "meeting_kind": "annual"
+    },
+    {
+      "entity_id": "ROSN",
+      "secids": [
+        "ROSN"
+      ],
+      "agm_approved_date": "2023-06-30",
+      "published_date": "2023-06-30",
+      "record_date": "2023-07-11",
+      "dividend_gross_rub": 17.97,
+      "source": "https://www.rosneft.ru/press/releases/item/214891/",
+      "meeting_kind": "annual"
+    },
+    {
+      "entity_id": "SBER",
+      "secids": [
+        "SBER",
+        "SBERP"
+      ],
+      "agm_approved_date": "2023-04-21",
+      "published_date": "2023-04-21",
+      "record_date": "2023-05-11",
+      "dividend_gross_rub": 25.0,
+      "source": "https://www.sberbank.ru/ru/sberpress/vazhnoe/article?blockID=8a5ea25e-318c-4d17-a60d-e806c4b0bc07&lang=ru&newsID=2ad3cd6c-b853-413c-ad6e-cd3317a7ab39&regionID=77&type=NEWS",
+      "meeting_kind": "annual"
+    }
+  ]
+}

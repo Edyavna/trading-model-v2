@@ -1,0 +1,122 @@
+"""Capture L2 windows with per-book receipt timestamps."""
+import argparse
+import json
+import math
+import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta
+
+from .common import LIVE, MOSCOW, SIZES, append_rows, finish, quote, session_day, timestamp, utc_now
+from .tinvest_client import BrokerError, TInvest
+from .warmup_instruments import CONFIG, session
+
+
+def walk(levels, shares):
+    remaining = shares
+    total = 0.0
+    for price, available in levels:
+        filled = min(remaining, available)
+        total += price * filled
+        remaining -= filled
+        if remaining == 0:
+            return total / shares
+    return None
+
+
+def book_metrics(book, lot, received):
+    def levels(side, reverse):
+        values = [(quote(row["price"]), int(row["quantity"]) * lot) for row in book[side][:20]]
+        if any(price <= 0 or quantity <= 0 for price, quantity in values):
+            raise ValueError("Invalid book levels")
+        return sorted(values, reverse=reverse)
+
+    bids, asks = levels("bids", True), levels("asks", False)
+    stamp = timestamp(book["orderbookTs"])
+    age = (received - stamp).total_seconds() * 1000
+    valid = bool(bids and asks and bids[0][0] < asks[0][0] and 0 <= age <= 5000)
+    row = dict(orderbook_ts_utc=stamp.isoformat(), received_at_utc=received.isoformat(),
+               quote_age_ms=age, valid=valid, lot=lot, depth_requested=20,
+               bids=[dict(price_rub=price, quantity_shares=shares) for price, shares in bids],
+               asks=[dict(price_rub=price, quantity_shares=shares) for price, shares in asks])
+    if not valid:
+        return row
+    bid, ask = bids[0][0], asks[0][0]
+    mid = (bid + ask) / 2
+    row.update(best_bid=bid, best_ask=ask, mid_price=mid, spread_bps=(ask - bid) / mid * 1e4)
+    for side, values in (("bid", bids), ("ask", asks)):
+        row[f"{side}_l1_rub"] = math.prod(values[0])
+        for depth in (5, 20):
+            row[f"depth_{side}_{depth}_rub"] = sum(price * shares for price, shares in values[:depth])
+    bid5, ask5 = row["depth_bid_5_rub"], row["depth_ask_5_rub"]
+    row["obi_5"] = (bid5 - ask5) / (bid5 + ask5)
+    for label, budget in SIZES.items():
+        shares = math.ceil(budget / (mid * lot)) * lot
+        for side, values, sign in (("buy", asks, 1), ("sell", bids, -1)):
+            vwap = walk(values, shares)
+            row[f"{side}_vwap_{label}"] = vwap
+            row[f"{side}_slip_bps_{label}"] = None if vwap is None else sign * (vwap / mid - 1) * 1e4
+            row[f"{side}_book_exhausted_{label}"] = vwap is None
+        row[f"book_exhausted_{label}"] = row[f"buy_book_exhausted_{label}"] or row[f"sell_book_exhausted_{label}"]
+    return row
+
+
+def get_book(client, ticker, info, phase, target):
+    book = client.call("MarketDataService/GetOrderBook", {"instrumentId": info["uid"], "depth": 20})
+    row = book_metrics(book, int(info["lot"]), utc_now())
+    return dict(row, secid=ticker, uid=info["uid"], phase=phase, scheduled_at_utc=target.isoformat())
+
+
+def collect(client, instruments, path, phase, target):
+    def capture(item):
+        ticker, info = item
+        try:
+            return get_book(client, ticker, info, phase, target)
+        except (BrokerError, KeyError, TypeError, ValueError) as error:
+            reason = str(error) if isinstance(error, BrokerError) else type(error).__name__
+            return dict(secid=ticker, phase=phase, scheduled_at_utc=target.isoformat(),
+                        received_at_utc=utc_now().isoformat(), error=reason)
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        rows = list(pool.map(capture, instruments.items()))
+    append_rows(path, rows)
+    return sum(bool(row.get("valid")) for row in rows), sum("error" in row for row in rows)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--once", action="store_true")
+    args = parser.parse_args()
+    settings = json.loads(CONFIG.read_text(encoding="utf-8"))
+    day = session_day()
+    rows = errors = 0
+    with TInvest.from_env() as client:
+        snapshot = session(client, day)
+        if not snapshot["is_trading_day"]:
+            return finish(0, status="non_trading_day")
+        instruments = snapshot["instruments"]
+        errors += int(len(instruments) < 25)
+        path = LIVE / "raw" / str(day) / "orderbook_l2.jsonl"
+        now = utc_now()
+        if args.once:
+            count, failures = collect(client, instruments, path, "smoke", now)
+            return finish(count, failures + errors)
+        interval = timedelta(seconds=settings["poll_seconds"])
+        for begin, end in settings["windows_msk"]:
+            target = datetime.fromisoformat(f"{day}T{begin}").replace(tzinfo=MOSCOW)
+            stop = datetime.fromisoformat(f"{day}T{end}").replace(tzinfo=MOSCOW)
+            while target <= stop:
+                now = utc_now()
+                if now <= target + interval:
+                    time.sleep(max(0, (target - now).total_seconds()))
+                    count, failures = collect(client, instruments, path, begin, target)
+                    rows += count
+                    errors += failures
+                target += interval
+    return finish(rows, errors)
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except (BrokerError, OSError, ValueError, KeyError) as error:
+        raise SystemExit(str(error) if isinstance(error, BrokerError) else type(error).__name__) from None

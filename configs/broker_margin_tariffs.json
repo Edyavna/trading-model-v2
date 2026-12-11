@@ -1,0 +1,157 @@
+{
+  "as_of": "2026-12-10",
+  "source": "https://www.tbank.ru/invest/help/brokerage/account/margin/about/",
+  "basis": "Account-wide uncovered RUB, per calendar day; verify exact tier boundary and multi-account exception against statement.",
+  "plans": {
+    "investor": [
+      {
+        "maximum_rub": 5000,
+        "fee_rub": 0
+      },
+      {
+        "maximum_rub": 50000,
+        "fee_rub": 40
+      },
+      {
+        "maximum_rub": 100000,
+        "fee_rub": 80
+      },
+      {
+        "maximum_rub": 250000,
+        "fee_rub": 190
+      },
+      {
+        "maximum_rub": 500000,
+        "fee_rub": 375
+      },
+      {
+        "maximum_rub": 1000000,
+        "fee_rub": 750
+      },
+      {
+        "maximum_rub": 2500000,
+        "fee_rub": 1850
+      },
+      {
+        "maximum_rub": 5000000,
+        "fee_rub": 3700
+      },
+      {
+        "maximum_rub": 10000000,
+        "fee_rub": 7200
+      },
+      {
+        "maximum_rub": 25000000,
+        "rate_per_day": 0.0007
+      },
+      {
+        "maximum_rub": 50000000,
+        "rate_per_day": 0.00067
+      },
+      {
+        "maximum_rub": null,
+        "rate_per_day": 0.00059
+      }
+    ],
+    "trader": [
+      {
+        "maximum_rub": 5000,
+        "fee_rub": 0
+      },
+      {
+        "maximum_rub": 50000,
+        "fee_rub": 40
+      },
+      {
+        "maximum_rub": 100000,
+        "fee_rub": 75
+      },
+      {
+        "maximum_rub": 250000,
+        "fee_rub": 180
+      },
+      {
+        "maximum_rub": 500000,
+        "fee_rub": 350
+      },
+      {
+        "maximum_rub": 1000000,
+        "fee_rub": 700
+      },
+      {
+        "maximum_rub": 2500000,
+        "fee_rub": 1750
+      },
+      {
+        "maximum_rub": 5000000,
+        "fee_rub": 3500
+      },
+      {
+        "maximum_rub": 10000000,
+        "fee_rub": 6900
+      },
+      {
+        "maximum_rub": 25000000,
+        "rate_per_day": 0.00068
+      },
+      {
+        "maximum_rub": 50000000,
+        "rate_per_day": 0.00065
+      },
+      {
+        "maximum_rub": null,
+        "rate_per_day": 0.00057
+      }
+    ],
+    "premium": [
+      {
+        "maximum_rub": 5000,
+        "fee_rub": 0
+      },
+      {
+        "maximum_rub": 50000,
+        "fee_rub": 35
+      },
+      {
+        "maximum_rub": 100000,
+        "fee_rub": 70
+      },
+      {
+        "maximum_rub": 250000,
+        "fee_rub": 175
+      },
+      {
+        "maximum_rub": 500000,
+        "fee_rub": 340
+      },
+      {
+        "maximum_rub": 1000000,
+        "fee_rub": 680
+      },
+      {
+        "maximum_rub": 2500000,
+        "fee_rub": 1700
+      },
+      {
+        "maximum_rub": 5000000,
+        "fee_rub": 3400
+      },
+      {
+        "maximum_rub": 10000000,
+        "fee_rub": 6800
+      },
+      {
+        "maximum_rub": 25000000,
+        "rate_per_day": 0.00066
+      },
+      {
+        "maximum_rub": 50000000,
+        "rate_per_day": 0.00063
+      },
+      {
+        "maximum_rub": null,
+        "rate_per_day": 0.00055
+      }
+    ]
+  }
+}

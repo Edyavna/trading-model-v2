@@ -1,0 +1,72 @@
+{
+  "splits": [
+    {
+      "secid": "GMKN",
+      "date": "2024-04-08",
+      "new_per_old": 100,
+      "source": "https://www.moex.com/n68799"
+    },
+    {
+      "secid": "TRNFP",
+      "date": "2024-02-21",
+      "new_per_old": 100,
+      "source": "https://www.moex.com/n67684"
+    },
+    {
+      "secid": "VTBR",
+      "date": "2024-07-15",
+      "new_per_old": 0.0002,
+      "source": "https://www.moex.com/n71160"
+    },
+    {
+      "secid": "PLZL",
+      "date": "2025-03-27",
+      "new_per_old": 10,
+      "source": "https://www.moex.com/n88888"
+    },
+    {
+      "secid": "ROLO",
+      "date": "2023-01-19",
+      "new_per_old": 10,
+      "source": "https://www.moex.com/n54057",
+      "date_basis": "First priced post-split row in TQBR; trading terms effective Jan 18"
+    }
+  ],
+  "lineage": [
+    {
+      "old": "YNDX",
+      "new": "YDEX",
+      "effective_date": "2024-07-24",
+      "kind": "exchange",
+      "source": "https://www.moex.com/n71076"
+    },
+    {
+      "old": "TCSG",
+      "new": "T",
+      "effective_date": "2024-11-28",
+      "kind": "ticker_only",
+      "source": "https://www.moex.com/n74886"
+    },
+    {
+      "old": "FIVE",
+      "new": "X5",
+      "effective_date": "2025-01-09",
+      "kind": "new_listing",
+      "source": "https://www.moex.com/n76387"
+    },
+    {
+      "old": "AGRO",
+      "new": "RAGR",
+      "effective_date": "2025-02-17",
+      "kind": "new_listing",
+      "source": "https://www.moex.com/n77722"
+    },
+    {
+      "old": "HHRU",
+      "new": "HEAD",
+      "effective_date": "2024-09-26",
+      "kind": "index_exchange",
+      "source": "https://www.moex.com/n73438?nt=108"
+    }
+  ]
+}

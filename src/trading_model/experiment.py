@@ -1,0 +1,202 @@
+"""Run preregistered scenarios and publish reproducible research artifacts."""
+import hashlib
+import json
+import re
+from collections import defaultdict
+from dataclasses import asdict, dataclass, replace
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import polars as pl
+from threadpoolctl import threadpool_limits
+
+from .engine import BacktestEngine, EngineConfig, assert_no_lookahead
+from .execution import ExecutionModel, scenarios
+from .metrics import breakeven_extra_bps, concentration, daily_rows, summarize
+from .types import MOSCOW
+
+STAMP = pl.Datetime("us", "UTC")
+TRADE_SCHEMA = {
+    "secid": pl.String, "signal_ts": STAMP, "entry_ts": STAMP, "entry_price": pl.Float64,
+    "entry_qty": pl.Int64, "commission_rub": pl.Float64, "realized_rub": pl.Float64,
+    "spread_impact_rub": pl.Float64, "exit_price": pl.Float64, "exit_ts": STAMP,
+    "observed_at": STAMP, "exit_reason": pl.String, "borrow_fee_rub": pl.Float64,
+    "dividend_rub": pl.Float64, "variation_margin_rub": pl.Float64,
+    "funding_rub": pl.Float64, "net_pnl_rub": pl.Float64, "scenario": pl.String,
+}
+FILL_SCHEMA = {
+    "ts": STAMP, "signal_ts": STAMP, "secid": pl.String, "qty": pl.Int64, "price": pl.Float64,
+    "reference": pl.Float64, "commission": pl.Float64, "notional": pl.Float64,
+    "reason": pl.String, "observed_at": STAMP, "realized_rub": pl.Float64, "scenario": pl.String,
+}
+
+
+@dataclass(frozen=True)
+class ExperimentConfig:
+    run_id: str
+    engine: EngineConfig = EngineConfig()
+    hypothesis: str | None = None
+    seed: int = 0
+    n_trials: int = 1
+    n_eff: float = 1.
+    trial_sharpe_std_daily: float | None = None
+    git_sha: str | None = None
+    data_manifest_sha256: str | None = None
+    robustness: bool = True
+
+    def __post_init__(self):
+        if (not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", self.run_id)
+                or self.hypothesis is not None and not re.fullmatch(r"H-\d{3}", self.hypothesis)
+                or not 1 <= self.n_eff <= self.n_trials):
+            raise ValueError("Invalid run identity or trial count")
+
+
+class ExcludeTicker:
+    def __init__(self, strategy, ticker):
+        self.strategy, self.ticker = strategy, ticker
+
+    def on_bar(self, ctx):
+        return [signal for signal in self.strategy.on_bar(ctx) if signal.secid != self.ticker]
+
+
+def manifest_hash(path=Path("data/manifest.json")):
+    with path.open("rb") as file:
+        return hashlib.file_digest(file, "sha256").hexdigest()
+
+
+def trade_rows(result):
+    states = {}
+    trades = []
+    flows = iter(sorted(result.cashflows, key=lambda row: row[0]))
+    event = next(flows, None)
+    for observed, fill, realized in result.fills:
+        while event is not None and event[0] <= fill.ts:
+            _, ticker, kind, cash = event
+            if ticker in states:
+                states[ticker]["cashflows"][kind] += cash
+            event = next(flows, None)
+        ticker = fill.secid
+        if ticker not in states:
+            states[ticker] = dict(
+                secid=ticker, signal_ts=fill.signal_ts, entry_ts=fill.ts, entry_price=fill.price,
+                entry_qty=fill.qty, remaining=fill.qty, exit_notional=0., exit_units=0,
+                commission_rub=fill.commission, realized_rub=0., spread_impact_rub=(
+                    fill.notional * abs(fill.price - fill.reference) / fill.price),
+                cashflows=defaultdict(float))
+            continue
+        row = states[ticker]
+        row["commission_rub"] += fill.commission
+        row["spread_impact_rub"] += fill.notional * abs(fill.price - fill.reference) / fill.price
+        row["remaining"] += fill.qty
+        row["realized_rub"] += realized
+        row["exit_notional"] += abs(fill.qty) * fill.price
+        row["exit_units"] += abs(fill.qty)
+        if row["remaining"] == 0:
+            cashflows = row.pop("cashflows")
+            row["exit_price"] = row.pop("exit_notional") / row.pop("exit_units")
+            row.pop("remaining")
+            trade = dict(row, exit_ts=fill.ts, observed_at=observed, exit_reason=fill.reason,
+                         borrow_fee_rub=-cashflows["borrow"], dividend_rub=cashflows["dividend"],
+                         variation_margin_rub=cashflows["variation_margin"], funding_rub=cashflows["funding"],
+                         net_pnl_rub=row["realized_rub"] - row["commission_rub"] + sum(cashflows.values()))
+            trades.append(trade)
+            states.pop(ticker)
+    return trades
+
+
+def capacity(evaluate, settings, profile, adv):
+    if not profile or not adv:
+        return None, []
+    rows = []
+    initial = settings.accounting.target_aum_rub
+    for scale in (1, 2, 5, 10):
+        config = replace(settings, accounting=replace(settings.accounting, target_aum_rub=initial * scale))
+        result = evaluate(config)
+        score = summarize(result)["excess_sharpe"]
+        supported = bool(result.fills) and not result.counters.get("liquidity_clipped_orders", 0)
+        for _, fill, _ in result.fills:
+            local = fill.ts.astimezone(MOSCOW)
+            limit = profile.get((fill.secid, local.hour, "buy" if fill.qty > 0 else "sell"))
+            turnover = adv.get((fill.secid, local.date()))
+            supported &= bool(limit and turnover and str(limit["last_session"]) < str(local.date())
+                              and fill.notional <= min(turnover * .01, limit["max_order_rub_l2"]))
+        passed = supported and score is not None and score >= .5 and not result.unresolved
+        rows.append(dict(aum_rub=initial * scale, excess_sharpe=score, limits_supported=supported,
+                         passed=passed, fills=len(result.fills)))
+    eligible = [row["aum_rub"] for row in rows if row["passed"]]
+    return max(eligible, default=None), rows
+
+
+def run_experiment(config, factory, dataset, instruments, *, profile=None, observed_spread=None,
+                   cutoffs=(), output_root=None):
+    if config.hypothesis and not cutoffs:
+        raise ValueError("Registered runs require lookahead cutoffs")
+    adv = {(ticker, day): value for ticker, day, value in dataset.adv}
+    profile = profile if profile is not None else ExecutionModel.load_profile()
+
+    def engine(settings):
+        return BacktestEngine(settings, instruments, ExecutionModel(
+            settings.execution, profile, observed_spread, adv))
+
+    def evaluate(settings, strategy_factory=factory):
+        return engine(settings).run(strategy_factory(), dataset)
+
+    results, equity, trades, executions = {}, [], [], []
+    base_settings = None
+    with threadpool_limits(limits=1):
+        if cutoffs:
+            assert_no_lookahead(engine(config.engine), factory, dataset, cutoffs)
+        for label, (execution, borrow) in scenarios(config.engine.execution).items():
+            settings = replace(config.engine, execution=execution,
+                               accounting=replace(config.engine.accounting, borrow_spread=borrow))
+            result = evaluate(settings)
+            rows = trade_rows(result)
+            metrics = summarize(result, n_eff=config.n_eff,
+                                trial_sharpe_std_daily=config.trial_sharpe_std_daily, seed=config.seed)
+            metrics.update(concentration(row["net_pnl_rub"] for row in rows))
+            results[label] = dict(metrics, counters=result.counters, unresolved=result.unresolved,
+                                  n_trades=len(rows), n_signals=len(result.signals))
+            equity.extend(dict(row, scenario=label) for row in daily_rows(result))
+            trades.extend(dict(row, scenario=label) for row in rows)
+            executions.extend(dict(asdict(fill), observed_at=observed, realized_rub=pnl, scenario=label)
+                              for observed, fill, pnl in result.fills)
+            if label == "BASE_REALISTIC":
+                base_settings = settings
+                base_result = result
+        base = results["BASE_REALISTIC"]
+        if config.robustness:
+            def at_cost(bps):
+                settings = replace(base_settings, execution=replace(base_settings.execution, extra_bps=bps))
+                return summarize(evaluate(settings))["excess_return"]
+
+            base["breakeven_extra_bps"] = breakeven_extra_bps(at_cost)
+            removals = {}
+            for ticker in sorted({fill.secid for _, fill, _ in base_result.fills}):
+                rerun = evaluate(base_settings, lambda ticker=ticker: ExcludeTicker(factory(), ticker))
+                removals[ticker] = summarize(rerun)["excess_return"]
+            base["leave_one_ticker_out"] = removals
+            base["leave_one_ticker_out_worst"] = min(removals.values(), default=None)
+            base["estimated_capacity_rub"], base["capacity_stress"] = capacity(
+                evaluate, base_settings, profile, adv)
+    report = dict(run_id=config.run_id, config=asdict(config), scenarios=results,
+                  instruments={ticker: asdict(spec) for ticker, spec in sorted(instruments.items())},
+                  lookahead="pass" if cutoffs else "not_run")
+    if config.hypothesis:
+        report["results"] = {config.hypothesis: dict(evaluated=True, status="stage2_candidate")}
+    root = Path(output_root) if output_root else Path(
+        "artifacts/runs" if config.hypothesis else "artifacts/diagnostics")
+    root.mkdir(parents=True, exist_ok=True)
+    destination = root / config.run_id
+    if destination.exists():
+        raise FileExistsError(destination)
+    with TemporaryDirectory(dir=root) as temp:
+        staging = Path(temp) / config.run_id
+        staging.mkdir()
+        (staging / "report.json").write_text(
+            json.dumps(report, ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False) + "\n",
+            encoding="utf-8")
+        pl.from_dicts(equity, infer_schema_length=None).write_parquet(staging / "equity_daily.parquet")
+        pl.from_dicts(trades, schema=TRADE_SCHEMA).write_parquet(staging / "trades.parquet")
+        pl.from_dicts(executions, schema=FILL_SCHEMA).write_parquet(staging / "fills.parquet")
+        staging.rename(destination)
+    return report

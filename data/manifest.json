@@ -1,0 +1,4063 @@
+{
+  "version": 1,
+  "start": "2021-01-01",
+  "end": "2025-12-31",
+  "files": [
+    {
+      "path": "data/processed/stocks_daily.parquet",
+      "sha256": "e96794be5930d66f19abe7be6a3d9d87783225cf25b74ce702f7074b0b03d0b6",
+      "kind": "daily_or_reference",
+      "rows": 323271,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_daily_universe.py --ca-file <MOEX_CA>"
+      ]
+    },
+    {
+      "path": "data/processed/universe_pit.parquet",
+      "sha256": "ec35ad648645dd251f748ff927ddd7f46e0a6f499d3fa770548e4806a79d3651",
+      "kind": "daily_or_reference",
+      "rows": 2280,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_daily_universe.py --ca-file <MOEX_CA>"
+      ]
+    },
+    {
+      "path": "data/processed/indices_daily.parquet",
+      "sha256": "3b830dafff79a10a7d0f6108bf116cc7459d84622b606deb080f3cc04ff62c6b",
+      "kind": "daily_or_reference",
+      "rows": 17501,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_daily_universe.py --ca-file <MOEX_CA>"
+      ]
+    },
+    {
+      "path": "data/processed/risk_free_daily.parquet",
+      "sha256": "e1ec128bf03075d7bd086a507cb965451d5e705dd51fc0f3220557bd53f02167",
+      "kind": "daily_or_reference",
+      "rows": 1226,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_daily_universe.py --ca-file <MOEX_CA>"
+      ]
+    },
+    {
+      "path": "data/processed/sector_membership.parquet",
+      "sha256": "03cca4a0b87c6423b58958ab2ff6ec09e4cc6ca45825a22236e4b43d0a3bdc5d",
+      "kind": "daily_or_reference",
+      "rows": 7552,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_daily_universe.py --ca-file <MOEX_CA>"
+      ]
+    },
+    {
+      "path": "data/processed/forts_daily.parquet",
+      "sha256": "3d72f3d37087de908c564543edfe08c0cf8bf03d9fdac3473d0ca8dd1036c1c0",
+      "kind": "daily_or_reference",
+      "rows": 76719,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_forts_daily.py --ca-file <MOEX_CA>",
+        "uv run --locked python scripts/collectors/build_forts_tables.py",
+        "uv run --locked python scripts/collectors/apply_forts_expiry_evidence.py --fill-history --ca-file <MOEX_CA>"
+      ]
+    },
+    {
+      "path": "data/processed/forts_contracts.parquet",
+      "sha256": "e80ca50045305371540286b8ac1c772e6deef7d34579cd871acb9124e361713f",
+      "kind": "daily_or_reference",
+      "rows": 397,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_forts_daily.py --ca-file <MOEX_CA>",
+        "uv run --locked python scripts/collectors/build_forts_tables.py",
+        "uv run --locked python scripts/collectors/apply_forts_expiry_evidence.py --fill-history --ca-file <MOEX_CA>"
+      ]
+    },
+    {
+      "path": "data/processed/commodities_rub_daily.parquet",
+      "sha256": "45386629b35fa47d01df3e9dbf0a5a790a41f941718b4ebece858117ee2f99ed",
+      "kind": "daily_or_reference",
+      "rows": 1269,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_forts_daily.py --ca-file <MOEX_CA>",
+        "uv run --locked python scripts/collectors/build_forts_tables.py",
+        "uv run --locked python scripts/collectors/apply_forts_expiry_evidence.py --fill-history --ca-file <MOEX_CA>"
+      ]
+    },
+    {
+      "path": "data/processed/stocks_daily_adjusted.parquet",
+      "sha256": "3e9d7326e8ffbcd8961980f7d9fedca4a38cbe85c99fbb5241f30ed41a34420d",
+      "kind": "daily_or_reference",
+      "rows": 323271,
+      "commands": [
+        "uv run --locked python scripts/collectors/build_verified_dividends.py",
+        "uv run --locked python scripts/collectors/download_public_dividends.py",
+        "uv run --locked python scripts/collectors/download_public_dividend_calendar.py",
+        "uv run --locked python scripts/collectors/reconcile_public_actions.py"
+      ]
+    },
+    {
+      "path": "data/processed/dividends_reconciled.parquet",
+      "sha256": "00b9a892011a7cfda36ab3caab68c21df03cd56f340b276c0a7cf227e3307ae9",
+      "kind": "daily_or_reference",
+      "rows": 225,
+      "commands": [
+        "uv run --locked python scripts/collectors/build_verified_dividends.py",
+        "uv run --locked python scripts/collectors/download_public_dividends.py",
+        "uv run --locked python scripts/collectors/download_public_dividend_calendar.py",
+        "uv run --locked python scripts/collectors/reconcile_public_actions.py"
+      ]
+    },
+    {
+      "path": "data/processed/dividends_unresolved.parquet",
+      "sha256": "82221df7f757c2486c67a54f86d46f1a9ff893cb1a80b9e706dd1268bee7af5c",
+      "kind": "daily_or_reference",
+      "rows": 95,
+      "commands": [
+        "uv run --locked python scripts/collectors/build_verified_dividends.py",
+        "uv run --locked python scripts/collectors/download_public_dividends.py",
+        "uv run --locked python scripts/collectors/download_public_dividend_calendar.py",
+        "uv run --locked python scripts/collectors/reconcile_public_actions.py"
+      ]
+    },
+    {
+      "path": "data/processed/futoi_daily.parquet",
+      "sha256": "c77497f6940758a6a3cb536921d37665075ed7050beaf545c07c0fa972072478",
+      "kind": "daily_or_reference",
+      "rows": 11316,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_futoi_daily.py"
+      ]
+    },
+    {
+      "path": "data/processed/dividends.parquet",
+      "sha256": "4ec43606f8e3f203f4e6c522f8a7ae606f89e896f2eefa762c168680f26e00a4",
+      "kind": "daily_or_reference",
+      "rows": 19,
+      "commands": [
+        "uv run --locked python scripts/collectors/build_verified_dividends.py"
+      ]
+    },
+    {
+      "path": "data/processed/dividend_candidates.parquet",
+      "sha256": "2ccb8ad6903d528fa93f47ced727d797bb39f599b1e0df844e32fbe4ce1dc458",
+      "kind": "daily_or_reference",
+      "rows": 567,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_public_dividends.py"
+      ]
+    },
+    {
+      "path": "data/processed/dividend_candidates_annual.parquet",
+      "sha256": "469ec66a7f6e6c89e6233829dcf757f2b3b8000fc96d226b7e7216dba0800b5e",
+      "kind": "daily_or_reference",
+      "rows": 323,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_public_dividend_calendar.py"
+      ]
+    },
+    {
+      "path": "data/processed/universe_pit_top50.parquet",
+      "sha256": "a119970badadecb01dab13ea993996806d59c088e25fd2a4ca36df62655bd714",
+      "kind": "daily_or_reference",
+      "rows": 2850,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA>"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/AFKS.parquet",
+      "sha256": "ff77cb60b1f87d2f33fdfada82a2a787656877206fbe12d9dd50f968ced7005f",
+      "kind": "bars_1m",
+      "rows": 203332,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers AFKS"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/AFLT.parquet",
+      "sha256": "9646f8755784934dc2322c999118e423d3d35bd0ac16e4ba15a896f09fcdfe33",
+      "kind": "bars_1m",
+      "rows": 209633,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers AFLT"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/AGRO.parquet",
+      "sha256": "f3efcd5a0f5f49cf0fea26a3c09387ba16d7daccd63fc32be1b11cb50595ef71",
+      "kind": "bars_1m",
+      "rows": 131224,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers AGRO"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/AKRN.parquet",
+      "sha256": "fe37389dc3cf0e32478aa8aaa487291444d868e86df2747ed1c3ffea95aaf17e",
+      "kind": "bars_1m",
+      "rows": 68312,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers AKRN"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/ALRS.parquet",
+      "sha256": "897cd353e1fcc9f1f5b34009e73b0c7c517bfb906264436fcac786e1404a5d2d",
+      "kind": "bars_1m",
+      "rows": 209647,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers ALRS"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/AMEZ.parquet",
+      "sha256": "a17e5bbe0e0788a58b3aa3b0c1c959ce06cdf019ea3f88c334c5b56fbcb66610",
+      "kind": "bars_1m",
+      "rows": 75876,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers AMEZ"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/BANEP.parquet",
+      "sha256": "88ac0d393dc12f7847a3fae38f64c0c9c702cb0a1705cbe2d90796a444492b54",
+      "kind": "bars_1m",
+      "rows": 113670,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers BANEP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/BELU.parquet",
+      "sha256": "0d48e2daba14cbb8c229bbf24028a4b92145a4787351bb1bea46be4264d6ffb2",
+      "kind": "bars_1m",
+      "rows": 106296,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers BELU"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/BLNG.parquet",
+      "sha256": "2b4a570adabce49fcf0abc0e7acaa818e027b1cf0de27e523687ae4506824198",
+      "kind": "bars_1m",
+      "rows": 29118,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers BLNG"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/BSPB.parquet",
+      "sha256": "1a1ff85c694c3da81fabd80104b15c063d14042684014facd88fb4bc737c0c17",
+      "kind": "bars_1m",
+      "rows": 113700,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers BSPB"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/CBOM.parquet",
+      "sha256": "7187632438727594543db9d7608e00d6429c6365c935a5160760ec500281a5a5",
+      "kind": "bars_1m",
+      "rows": 159324,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers CBOM"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/CHMF.parquet",
+      "sha256": "0a8ad22cc0ea94c2a4f80779124286bb27d64c469f2a0665b5c5e18360660c0f",
+      "kind": "bars_1m",
+      "rows": 209461,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers CHMF"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/DSKY.parquet",
+      "sha256": "6e1d4900e6448a241e63bbfc4e4a3fb09fc6b00f32265231d672cda6bf6a3bcc",
+      "kind": "bars_1m",
+      "rows": 205239,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers DSKY"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/ENPG.parquet",
+      "sha256": "9c1edc001f720d43003bb6fa4879917f1d7fa10da3f0994a240d8efbd471edd2",
+      "kind": "bars_1m",
+      "rows": 117259,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers ENPG"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/FEES.parquet",
+      "sha256": "33c4a1dcd7d07ab6018827a95fd24eb275c9b208d8c5045f19476219a656795e",
+      "kind": "bars_1m",
+      "rows": 174828,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers FEES"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/FESH.parquet",
+      "sha256": "01387d2328d218e5bacb7572cf52d5ec4a7ecb611d129710202c5c474e628635",
+      "kind": "bars_1m",
+      "rows": 55905,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers FESH"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/FIVE.parquet",
+      "sha256": "7008d69f56bd746cb877f943beddbc80205fd3559e4af422d889db08c32f34b6",
+      "kind": "bars_1m",
+      "rows": 204506,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers FIVE"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/FIXP.parquet",
+      "sha256": "62a6bab419c66e9c91e216ce00c4d3c66402ffc3d3e66203b276e7600c75673c",
+      "kind": "bars_1m",
+      "rows": 141430,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers FIXP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/FLOT.parquet",
+      "sha256": "c3416ffa5bc64e5b4995887626157dae67d2e3a370cb61bf35acda5b923e1e0f",
+      "kind": "bars_1m",
+      "rows": 126976,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers FLOT"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/GAZP.parquet",
+      "sha256": "8b44d61b1efef47cfd5bf706407d44bb7e754ed78653c09d2f48c91235f9a57f",
+      "kind": "bars_1m",
+      "rows": 210392,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers GAZP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/GLTR.parquet",
+      "sha256": "1c871091b9617fba22bb30cc5bc3c5b10881e95d5a932f9e0557b185b2e372d6",
+      "kind": "bars_1m",
+      "rows": 149901,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers GLTR"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/GMKN.parquet",
+      "sha256": "992dc397817f5112ef858788ee9320fd3dbe7527b7584dc8b6a987a9dc87073c",
+      "kind": "bars_1m",
+      "rows": 206034,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers GMKN"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/GTRK.parquet",
+      "sha256": "bd3b1154ea868b0b772503432dd351d42bebfb332d7eadfb898cbcb6969beab3",
+      "kind": "bars_1m",
+      "rows": 55290,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers GTRK"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/HYDR.parquet",
+      "sha256": "89bc488ff3c2289aa7747e287414589219e568d95807bbc0e7bf1d4c350ad228",
+      "kind": "bars_1m",
+      "rows": 202699,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers HYDR"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/IRAO.parquet",
+      "sha256": "58e93c16ca9e1d1cb490cf39349c359b7b32354c5b937b8a1399a3fb6e4450e5",
+      "kind": "bars_1m",
+      "rows": 205709,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers IRAO"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/IRKT.parquet",
+      "sha256": "7c6c5010ffdab1f4d4d696ab6b1451ebb3945ae8e848cfb59369ae6f04e3ebfd",
+      "kind": "bars_1m",
+      "rows": 22368,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers IRKT"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/ISKJ.parquet",
+      "sha256": "8f910770b3778aec3e2c13c5ad00ee1e7852463a444881b705d74bec453d8055",
+      "kind": "bars_1m",
+      "rows": 72112,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers ISKJ"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/KMAZ.parquet",
+      "sha256": "0962196596aec9581383daf2fd29c327a00544d182c37f803f6d26f29fb7ae3b",
+      "kind": "bars_1m",
+      "rows": 101264,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers KMAZ"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/LIFE.parquet",
+      "sha256": "55ca24ca7b3e72b16c4edc9a730eadc05bbde81d93acb53cd82e6bd434dec540",
+      "kind": "bars_1m",
+      "rows": 74349,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers LIFE"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/LKOH.parquet",
+      "sha256": "005b2dddcac950c798318b975f6f7e1e7111e82b35f7ca1ba4391c883684a77e",
+      "kind": "bars_1m",
+      "rows": 207814,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers LKOH"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/LNTA.parquet",
+      "sha256": "141124340c507334ed45afd9c8ebc4685323dc3afa8a1329dcff8105fbc6488a",
+      "kind": "bars_1m",
+      "rows": 131795,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers LNTA"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/LNZL.parquet",
+      "sha256": "07bfea386791d2474df9489202b5e5db2ceb8219a4cf59841b9803330f26753a",
+      "kind": "bars_1m",
+      "rows": 35350,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers LNZL"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/LSNG.parquet",
+      "sha256": "a3cd4194c75c3daa0f80cd0e63cb57d16d3eff59e7c02aeafbfd80a7c0faa93a",
+      "kind": "bars_1m",
+      "rows": 56360,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers LSNG"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/LSRG.parquet",
+      "sha256": "d52ce0a8415b556ec9264e96e64b990a2b2b627fdd93ab98e60fcb6d5baec40a",
+      "kind": "bars_1m",
+      "rows": 183039,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers LSRG"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/MAGN.parquet",
+      "sha256": "b90bb22eaa216f0416a90f3178706432fbb5b0424a813ce16cd525bab5f80794",
+      "kind": "bars_1m",
+      "rows": 209802,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers MAGN"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/MAIL.parquet",
+      "sha256": "cf78789b804726092a67c969b8a9f49a248ff5d887f53e8fc3dc12f5c7d632d9",
+      "kind": "bars_1m",
+      "rows": 191772,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers MAIL"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/MGNT.parquet",
+      "sha256": "69c8cf5bb237c6b4ce8b7f0c743ca1a95e5d133ff0c0f0009826f6fed826278f",
+      "kind": "bars_1m",
+      "rows": 202857,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers MGNT"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/MOEX.parquet",
+      "sha256": "53c36e45764768bffba532f79e67923c60ef7a4f5496c995276bd6df4bb696fc",
+      "kind": "bars_1m",
+      "rows": 206955,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers MOEX"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/MSNG.parquet",
+      "sha256": "82b942cbcbde6ad321274dae572a8e5604c8bbd3b8bd27c0e3bb4b349ed3e850",
+      "kind": "bars_1m",
+      "rows": 67160,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers MSNG"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/MTLR.parquet",
+      "sha256": "d27fe9e67ca79687b6710fce854c78e977ed2862cf51ae0505dfacd38fb48277",
+      "kind": "bars_1m",
+      "rows": 131961,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers MTLR"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/MTLRP.parquet",
+      "sha256": "ecb8f1e5370e6392316da3ab29c954b175799f8febe78ac40782a5447a2731eb",
+      "kind": "bars_1m",
+      "rows": 102632,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers MTLRP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/MTSS.parquet",
+      "sha256": "2e3ee474abbc3eb6eaa99e54006eca94a02647f5d069a562f05bf20f960997df",
+      "kind": "bars_1m",
+      "rows": 207123,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers MTSS"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/MVID.parquet",
+      "sha256": "116ca281033c97123adae0e139e878239177514b1de930f16a39059e0d3b387a",
+      "kind": "bars_1m",
+      "rows": 127659,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers MVID"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/NLMK.parquet",
+      "sha256": "64ae965ebc50bf42e2f8aaee81cd1057f367af7cc4554ac1b193857ec066424c",
+      "kind": "bars_1m",
+      "rows": 208273,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers NLMK"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/NMTP.parquet",
+      "sha256": "8c0bd2331735590411acc363e4bda70cfb45ca6e632c1add1cc09f65cccc72c0",
+      "kind": "bars_1m",
+      "rows": 115748,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers NMTP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/NVTK.parquet",
+      "sha256": "0491dfaa8efb136118a8dc8fe2279853a65a63aa9a5601050d865427083ee879",
+      "kind": "bars_1m",
+      "rows": 205172,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers NVTK"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/OGKB.parquet",
+      "sha256": "cc364618a4e09831af7ca10ed7b97a58e9a2bf9fa26fa97608f7a24ac1a0f462",
+      "kind": "bars_1m",
+      "rows": 121066,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers OGKB"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/OZON.parquet",
+      "sha256": "50ebe99f3ebb660338f9b1adad24e5ef00e143acc9637c5b3fb91f9195d8a419",
+      "kind": "bars_1m",
+      "rows": 207926,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers OZON"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/PHOR.parquet",
+      "sha256": "2a0c9132b03331815f4840867a94c127e444555c5282ef294e550967b685bb56",
+      "kind": "bars_1m",
+      "rows": 187655,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers PHOR"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/PIKK.parquet",
+      "sha256": "96a56e827d5fe7d213e7d5f021a98eb64b4b88d96b491d3768ce69c7185d4122",
+      "kind": "bars_1m",
+      "rows": 195921,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers PIKK"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/PLZL.parquet",
+      "sha256": "bf882859a16feac986025ae3c0f17e3b82ecdef0ba16380c9342f8cf300a941d",
+      "kind": "bars_1m",
+      "rows": 197035,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers PLZL"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/POGR.parquet",
+      "sha256": "08cd3833e251bd82ecb75ae3a771eea62124027befd4b58a2f26bd8c2f37d604",
+      "kind": "bars_1m",
+      "rows": 175197,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers POGR"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/POLY.parquet",
+      "sha256": "0903f3f9dc92436da03860f79df932a5c52af6ffc6d12b1222d37b32b6c01200",
+      "kind": "bars_1m",
+      "rows": 209491,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers POLY"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/POSI.parquet",
+      "sha256": "39be5873f03881cadd6d3e6bc25afd7d55882dc2de011bb163e53b4f0656d34f",
+      "kind": "bars_1m",
+      "rows": 4824,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers POSI"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/QIWI.parquet",
+      "sha256": "f559bd12f133a50c6f5669cfa9825d54c1e1d58c50a020e7257fee4aa428ce61",
+      "kind": "bars_1m",
+      "rows": 181616,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers QIWI"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/RASP.parquet",
+      "sha256": "34e69f8854eceea10ba3bc9fb0d166dd7eec05541110b58388e315fe81160ca7",
+      "kind": "bars_1m",
+      "rows": 109675,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers RASP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/RNFT.parquet",
+      "sha256": "4df4faf378777c84a4f740b8bd0a18405be17465c20ce2edcd2ccfd3925c0bf0",
+      "kind": "bars_1m",
+      "rows": 115724,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers RNFT"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/ROLO.parquet",
+      "sha256": "567096992e36372d0ff20c0492de81b27fd23374af21ebc27da21dc874daa6be",
+      "kind": "bars_1m",
+      "rows": 61478,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers ROLO"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/ROSN.parquet",
+      "sha256": "9d8f15dad608b9b7a6c627b1c9f36647094f78a42ca719fe4c90f9021954cf14",
+      "kind": "bars_1m",
+      "rows": 205966,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers ROSN"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/RSTI.parquet",
+      "sha256": "5bf9d3db2f13d8375f456ab362f43b277684e024353ef77e113e0e343299aeb1",
+      "kind": "bars_1m",
+      "rows": 168187,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers RSTI"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/RTKM.parquet",
+      "sha256": "9a2e8f8067000a409534cc2da6ee10e0be625f5d0b97e0026a2a3883c406a058",
+      "kind": "bars_1m",
+      "rows": 188300,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers RTKM"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/RUAL.parquet",
+      "sha256": "1ff5265531da10029b5a3f973c66eebaaa03f35122e9371d479e224d556cbb0d",
+      "kind": "bars_1m",
+      "rows": 209016,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers RUAL"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/SBER.parquet",
+      "sha256": "dcd2d310b3251cb1c6b0527e61dc382461ef83122a23f74967264019e23de116",
+      "kind": "bars_1m",
+      "rows": 210360,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SBER"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/SBERP.parquet",
+      "sha256": "88dec876e53b70f3719c8513ce996c32b844d350e28bd1d3b564d30216a0db0d",
+      "kind": "bars_1m",
+      "rows": 207516,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SBERP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/SELG.parquet",
+      "sha256": "81d96852f0ef46f2659d57e3177807aa4f29a71a3e5cf9115e6637ff7037c74d",
+      "kind": "bars_1m",
+      "rows": 48256,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SELG"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/SFIN.parquet",
+      "sha256": "b563e6dc258b69fd0430399de9152816b40874ab4b8846e9f13cbf8b6cb81788",
+      "kind": "bars_1m",
+      "rows": 7215,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SFIN"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/SGZH.parquet",
+      "sha256": "32e3e1e436ad21ae0166ab349abd5187ddc2b69dd99c0b1add4c309039435f07",
+      "kind": "bars_1m",
+      "rows": 88989,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SGZH"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/SIBN.parquet",
+      "sha256": "29dbbe844587a8ac8a98c2153ddc52d8e8c2b8e46b9987b6a49794c7cb6fe72d",
+      "kind": "bars_1m",
+      "rows": 129818,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SIBN"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/SMLT.parquet",
+      "sha256": "9c028e5c32a0bc6edce2c8f87e3df2b1ea9fd3d7ffb17b78b1b2ce09d53dbff5",
+      "kind": "bars_1m",
+      "rows": 98256,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SMLT"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/SNGS.parquet",
+      "sha256": "9ff57bdacd2f237a62d136ab38976f8234180d99b09244b67af1be39ca80429c",
+      "kind": "bars_1m",
+      "rows": 190329,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SNGS"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/SNGSP.parquet",
+      "sha256": "61945d50141dbd7e05f71e30b90de653c9fbc575ade38bf0959db990a0ce5712",
+      "kind": "bars_1m",
+      "rows": 201451,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SNGSP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/SPBE.parquet",
+      "sha256": "a43de2fd149f9bb8e27e2b578e688cd80211aa3fc6ced64b9c52eb58c9c53f58",
+      "kind": "bars_1m",
+      "rows": 15195,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SPBE"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/SVAV.parquet",
+      "sha256": "cf36b914ed89014d12bd678e5033bdd7789bb7511fd89e333add620fc995533b",
+      "kind": "bars_1m",
+      "rows": 29583,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SVAV"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/TATN.parquet",
+      "sha256": "86cfb4b1dbbb44b7e3dc0f7c51caf3ce470558506ece3956c6117dea37d22532",
+      "kind": "bars_1m",
+      "rows": 209291,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers TATN"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/TATNP.parquet",
+      "sha256": "425d08454646680b7434b14d8cf9d37ba4a820bbc789fe3f37f844357d666ccd",
+      "kind": "bars_1m",
+      "rows": 205994,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers TATNP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/TCSG.parquet",
+      "sha256": "0037b953a799f63917de3f922abb40d7c84b05f954e29bc7015024603855e9da",
+      "kind": "bars_1m",
+      "rows": 206558,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers TCSG"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/TGKA.parquet",
+      "sha256": "b0009df748000fbf485f0d3b502ccf0c51e1f3c831b75eebbb76d0f627be71db",
+      "kind": "bars_1m",
+      "rows": 109334,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers TGKA"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/TRMK.parquet",
+      "sha256": "f8c9b665857169011ce5db1040218b5af74ac0b98aeb3aa0b2bdfa1016be2052",
+      "kind": "bars_1m",
+      "rows": 114538,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers TRMK"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/TRNFP.parquet",
+      "sha256": "862351d6b8b475b651eee2011a757f274232895e72dc6c248ae4d84c7dfe1924",
+      "kind": "bars_1m",
+      "rows": 73879,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers TRNFP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/UNAC.parquet",
+      "sha256": "a30c4364b57e224b39a59d71fdf69523bbe2df3017cdc1255b8fa2e98ee5bc08",
+      "kind": "bars_1m",
+      "rows": 47186,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers UNAC"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/UPRO.parquet",
+      "sha256": "4aa555af7f4c080fdbd317e7ae69ae8b978962407c0d1d23df202406d114179a",
+      "kind": "bars_1m",
+      "rows": 131003,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers UPRO"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/UWGN.parquet",
+      "sha256": "3d36b87489e90a97035d9d58cfb32b8325d8adf99ad5340e247d150c01fcf1c6",
+      "kind": "bars_1m",
+      "rows": 101375,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers UWGN"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/VKCO.parquet",
+      "sha256": "ea243b0fcedcc21f2158535843b737bbe86b35ce9d372ef4bd31d28496a96cf2",
+      "kind": "bars_1m",
+      "rows": 12828,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers VKCO"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/VTBR.parquet",
+      "sha256": "29b35cc258eae36934bf79cd8173a537e04d40f19339b1a03b0c61acc86f6462",
+      "kind": "bars_1m",
+      "rows": 210289,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers VTBR"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2021/YNDX.parquet",
+      "sha256": "7b7bf35f27a4cb5f1c2fbb334ec757c5e459cf50f5253cb1ded495d64ffdda0e",
+      "kind": "bars_1m",
+      "rows": 209030,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers YNDX"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/AFKS.parquet",
+      "sha256": "1b401b8eb26332ea80bb6dd29c5a301e653a8a0bd537f97cd1968d3350836d67",
+      "kind": "bars_1m",
+      "rows": 154752,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers AFKS"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/AFLT.parquet",
+      "sha256": "a060a8b482d73806e35c4ba19f0a33854fb9219596d7e5555afb4d4dfa872902",
+      "kind": "bars_1m",
+      "rows": 158663,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers AFLT"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/AGRO.parquet",
+      "sha256": "7a0bdecc803c44e8783f8e7bd19668bef29a591b082b5274c95094e8afbca157",
+      "kind": "bars_1m",
+      "rows": 111722,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers AGRO"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/AKRN.parquet",
+      "sha256": "6091a7070d070dff39a5e9d6429f0b28d77af2a1d533f959d738244bba7f7830",
+      "kind": "bars_1m",
+      "rows": 78992,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers AKRN"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/ALRS.parquet",
+      "sha256": "b06caa4059d4a2625671d92b69d057b3519b86bf740b2f5d5bad1a0243a70f34",
+      "kind": "bars_1m",
+      "rows": 160934,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers ALRS"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/AMEZ.parquet",
+      "sha256": "1b053465f54ef84ee849766e513e7948d415f6e688fe2d02f64805ae7e0ca239",
+      "kind": "bars_1m",
+      "rows": 62682,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers AMEZ"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/BANEP.parquet",
+      "sha256": "9fdc5712cf7650df384bb1a25e264556fb017b94f544735bb13d3bec66033eff",
+      "kind": "bars_1m",
+      "rows": 97404,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers BANEP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/BELU.parquet",
+      "sha256": "38832ae23e402a0a0af12db67439da763a0b3fa6f733bae890bf4f4b8dd0b4c5",
+      "kind": "bars_1m",
+      "rows": 98901,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers BELU"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/BLNG.parquet",
+      "sha256": "66b2f73f3d41c33cffe56f6dd62f9617172d47f63bf620ce43bcf7bebab54f61",
+      "kind": "bars_1m",
+      "rows": 32266,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers BLNG"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/BSPB.parquet",
+      "sha256": "99aae20325432d8fba8c52a0c434a2b47cc537a423ac11750a64f8d3352f2a08",
+      "kind": "bars_1m",
+      "rows": 91564,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers BSPB"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/CBOM.parquet",
+      "sha256": "0a6649882c07ff727faa22882532a35c89d79ee59f2434f688f5b4c5b8e7ec6d",
+      "kind": "bars_1m",
+      "rows": 133075,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers CBOM"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/CHMF.parquet",
+      "sha256": "c36421ffce79e3d03efeea8234c1e1c6eaf651aad84685a115ae02d433bee527",
+      "kind": "bars_1m",
+      "rows": 159857,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers CHMF"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/DSKY.parquet",
+      "sha256": "22108f943ab4e157801bf40d7badafe1ce140d86cebac8e076938cd8df82c685",
+      "kind": "bars_1m",
+      "rows": 153945,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers DSKY"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/ENPG.parquet",
+      "sha256": "5813abb3440330dba97352a696a3a4b1418680c4aef354defe650378977be462",
+      "kind": "bars_1m",
+      "rows": 136098,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers ENPG"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/FEES.parquet",
+      "sha256": "71e2f1f16d773bc92996f78dc9f94972cb33a61204ab5bdc9c75616f6fe76adf",
+      "kind": "bars_1m",
+      "rows": 130265,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers FEES"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/FESH.parquet",
+      "sha256": "5a20e95c7f7ac31c7ac2d0ca64306ffa0b8aed98e883952310b54b1495699881",
+      "kind": "bars_1m",
+      "rows": 87199,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers FESH"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/FIVE.parquet",
+      "sha256": "040868b0231ba1072b7ad663e9bbb5c956b0381ac230c4225743aa35bd1e19d9",
+      "kind": "bars_1m",
+      "rows": 149384,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers FIVE"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/FIXP.parquet",
+      "sha256": "ae0f46e3167e7e857aaa383078c644dfbaaa736e269d3218086b5c09f26deed2",
+      "kind": "bars_1m",
+      "rows": 137647,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers FIXP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/FLOT.parquet",
+      "sha256": "3517c45d711355738fa7b6a96bf86494b024435bebe72086466b1adfbed317f4",
+      "kind": "bars_1m",
+      "rows": 109553,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers FLOT"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/GAZP.parquet",
+      "sha256": "ed989c448200edd69988aa5e0bc2340741df8a5c21f07422d2c8a6a82953ed4c",
+      "kind": "bars_1m",
+      "rows": 161347,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers GAZP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/GLTR.parquet",
+      "sha256": "df20b808f5060d1f7c8bae15cf11f6390c851653652fca42f8c22025c1943143",
+      "kind": "bars_1m",
+      "rows": 136040,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers GLTR"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/GMKN.parquet",
+      "sha256": "fa5e979fa8aa301963677efa6e4ba1c8d3567146f3082667a0c8c774a45f82e4",
+      "kind": "bars_1m",
+      "rows": 159037,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers GMKN"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/GTRK.parquet",
+      "sha256": "94e908a02db2d3bd2ed45358a54be3627167a872374cea86969e19995da520f8",
+      "kind": "bars_1m",
+      "rows": 40732,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers GTRK"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/HYDR.parquet",
+      "sha256": "8eaf1ee47eea3e80b359cc01cf630e5774e415eb717747ada66626127373e9e2",
+      "kind": "bars_1m",
+      "rows": 149566,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers HYDR"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/IRAO.parquet",
+      "sha256": "16e678ae1b8ba6ddf84e075b7e7785b8f5ba4a8e97c41571249fe89d70720195",
+      "kind": "bars_1m",
+      "rows": 158158,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers IRAO"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/IRKT.parquet",
+      "sha256": "53433837d5eea0e75cf171234bc62da2457e0cd64e55fa5d67fa553d8c1536db",
+      "kind": "bars_1m",
+      "rows": 52490,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers IRKT"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/ISKJ.parquet",
+      "sha256": "cdb28cac98ac08d53711214c8a7d83d91b96adbce8d0c181a203a25322948f2e",
+      "kind": "bars_1m",
+      "rows": 86287,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers ISKJ"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/KMAZ.parquet",
+      "sha256": "76247d5aaab10974b38b99768cb4cf64ff9616d942762b732aeefeea22613cfd",
+      "kind": "bars_1m",
+      "rows": 83476,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers KMAZ"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/LIFE.parquet",
+      "sha256": "03d257ead998e8f8681969fd2a5633de3d6e0766c4416b38d844693a30b0935d",
+      "kind": "bars_1m",
+      "rows": 67184,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers LIFE"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/LKOH.parquet",
+      "sha256": "d57acc63d3e9b8cca5ee62fa14851581cb4b5527cbdaacbb310e928fcc8fc839",
+      "kind": "bars_1m",
+      "rows": 161056,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers LKOH"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/LNTA.parquet",
+      "sha256": "24fb96ca0d34d7eecfe3391c64005e335998b7a63cb11693686cbcbb852f4395",
+      "kind": "bars_1m",
+      "rows": 24207,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers LNTA"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/LNZL.parquet",
+      "sha256": "820af7c54f5e4f3ceb99b5a64b90e3623b9b47d50b3a3957cc3cbf9533a09b8f",
+      "kind": "bars_1m",
+      "rows": 50771,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers LNZL"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/LSNG.parquet",
+      "sha256": "552f7a2b4706196ce01bcc3c98da0ca84cf8032c5987d2c408d805c10af31d33",
+      "kind": "bars_1m",
+      "rows": 45475,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers LSNG"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/LSRG.parquet",
+      "sha256": "00434172f2780ae001f17b46fe7bcaee35ae0e9245e0885170f9c9bc1d5d9b88",
+      "kind": "bars_1m",
+      "rows": 101664,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers LSRG"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/MAGN.parquet",
+      "sha256": "93fa8688f7d4df0deffb4eee4c144072109924e91d7a131c59183a20f93690bc",
+      "kind": "bars_1m",
+      "rows": 160773,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers MAGN"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/MGNT.parquet",
+      "sha256": "9ebce836b016d6cc5027d08fe24676a70e82810cda1f6aef249f306e2c6834eb",
+      "kind": "bars_1m",
+      "rows": 158227,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers MGNT"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/MOEX.parquet",
+      "sha256": "98ae2671d1c3422d9540e3bb709fece26885082399d8d4fe241d53244cb11bd6",
+      "kind": "bars_1m",
+      "rows": 158923,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers MOEX"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/MSNG.parquet",
+      "sha256": "5d5ea89fab865739fa834c372cc7d1fed0bb7da48dc78d0bffb7a700a2bb8e5c",
+      "kind": "bars_1m",
+      "rows": 69411,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers MSNG"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/MTLR.parquet",
+      "sha256": "fe9eeb3531e37c2570297928c14a32a1e9b0800eac939e7336867ff8ffba001f",
+      "kind": "bars_1m",
+      "rows": 119950,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers MTLR"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/MTLRP.parquet",
+      "sha256": "280f99edcee83496d73d6cd9c5bb5f4dd7637c34f8233f2e0fe0a3cd4c8f199b",
+      "kind": "bars_1m",
+      "rows": 104829,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers MTLRP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/MTSS.parquet",
+      "sha256": "4ad03ea2945b7aaf8c7cca942f61d01a7fb9b02d7edb855c207f668641b431e7",
+      "kind": "bars_1m",
+      "rows": 156819,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers MTSS"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/MVID.parquet",
+      "sha256": "77dcf6ff988d733271a5d368b785d9480238d9656c17c46dbeb87865c9bb21e5",
+      "kind": "bars_1m",
+      "rows": 116677,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers MVID"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/NLMK.parquet",
+      "sha256": "7016c70fa7dad6bfa9b39b2d7adb2e0423c625899c9516df3d87bec8e0a5e75e",
+      "kind": "bars_1m",
+      "rows": 159451,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers NLMK"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/NMTP.parquet",
+      "sha256": "610e186f0a86794b0c0f5e2b0e8844653b25cf9d6e9cb3b3ecb41d9ddabdd5dd",
+      "kind": "bars_1m",
+      "rows": 85835,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers NMTP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/NVTK.parquet",
+      "sha256": "9d388f698a739c9b05c09f69380068a2fa0ec19f370014a4e7fa9e700ba89c87",
+      "kind": "bars_1m",
+      "rows": 160443,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers NVTK"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/OGKB.parquet",
+      "sha256": "cf79f5dcd03c2d534889ff315fe7b58ec3c1e789da89798b8a322d3ed8bd6df4",
+      "kind": "bars_1m",
+      "rows": 112953,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers OGKB"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/OZON.parquet",
+      "sha256": "bb379b76f6dc197ca500a23d107cc00855c1daa9dfb65c47560914a5ff33c6d5",
+      "kind": "bars_1m",
+      "rows": 156908,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers OZON"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/PHOR.parquet",
+      "sha256": "49fc2105f1c267e6a71b39718ab3950c6f51afcf1cbaafc8d5df9603ce5c484a",
+      "kind": "bars_1m",
+      "rows": 154815,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers PHOR"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/PIKK.parquet",
+      "sha256": "b04866575b8a9a76e7cfa877de5862bbf95debbfb59b9b6830985d2add7396b8",
+      "kind": "bars_1m",
+      "rows": 153295,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers PIKK"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/PLZL.parquet",
+      "sha256": "c9cd7cf4979c02ef8d4b6a2d8b5933c260e126336d46e9cb4e113309fbbfcd09",
+      "kind": "bars_1m",
+      "rows": 157798,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers PLZL"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/POGR.parquet",
+      "sha256": "abe288d138c530eaab0f5527b8e8932b87211e49b2ada8f4f8f03cc95a8e80ae",
+      "kind": "bars_1m",
+      "rows": 66557,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers POGR"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/POLY.parquet",
+      "sha256": "30176997cfc0c24e4bca15991ddc99b04b7a0e9f7846130e1e8130314c3cbc49",
+      "kind": "bars_1m",
+      "rows": 159927,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers POLY"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/POSI.parquet",
+      "sha256": "049176720326abb024c42755604dc8908634fac822628e2277064e6c275ff443",
+      "kind": "bars_1m",
+      "rows": 115512,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers POSI"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/QIWI.parquet",
+      "sha256": "785fb3f02d6cf30c0079ea6e982df1b097a7ec4b981b2a9acc21775c80e82890",
+      "kind": "bars_1m",
+      "rows": 110855,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers QIWI"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/RASP.parquet",
+      "sha256": "426afa080fddcf05e87468c1bfe0dc0d7d0d0f7ae1c9c2cd2dd792bd8bdf6c94",
+      "kind": "bars_1m",
+      "rows": 112225,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers RASP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/RNFT.parquet",
+      "sha256": "8eafac9d22d64834427c22fd696edf65a0153d2962084a3cf0ad9eacbc195c78",
+      "kind": "bars_1m",
+      "rows": 102534,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers RNFT"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/ROLO.parquet",
+      "sha256": "0ba580f8e47d7e125c53ea772b9b88f05e2318d764f30df10b24f84287798cef",
+      "kind": "bars_1m",
+      "rows": 52085,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers ROLO"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/ROSN.parquet",
+      "sha256": "a37f6591428edc5d1865a32c5f556f23c12c2733f039d25d5879d3eb0bf8ce1e",
+      "kind": "bars_1m",
+      "rows": 161321,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers ROSN"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/RSTI.parquet",
+      "sha256": "df0a7307170bf4a4a1df7940c8aadbb25903b7c072506cb2f1ba9f6b03e379c2",
+      "kind": "bars_1m",
+      "rows": 114985,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers RSTI"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/RTKM.parquet",
+      "sha256": "41e6883af40ccd75eb01b2afa89f722035837e510079e5cd60052d04c46da452",
+      "kind": "bars_1m",
+      "rows": 140991,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers RTKM"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/RUAL.parquet",
+      "sha256": "4bc37aca6b05e684c2839c0412792ba297d04a72551b854718ca44f3b5f7b627",
+      "kind": "bars_1m",
+      "rows": 159926,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers RUAL"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/SBER.parquet",
+      "sha256": "ba39423ac80e182ca7ebb873388a7fd3374ccca06fab43d7652075e115a31586",
+      "kind": "bars_1m",
+      "rows": 161397,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SBER"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/SBERP.parquet",
+      "sha256": "d6774411cc6d10b0fc5bba4269b4f79f42a15b19a4a821d4fc2d4860fcfadc88",
+      "kind": "bars_1m",
+      "rows": 159624,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SBERP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/SELG.parquet",
+      "sha256": "5f016001eaa377aad26611a1f545786e08cd9233406b481098cc5e70eae07c5f",
+      "kind": "bars_1m",
+      "rows": 100738,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SELG"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/SFIN.parquet",
+      "sha256": "b940d2a9b4d1ed29e92079f28297f42d7ef711fdfbf559771e9efe2413a5df1d",
+      "kind": "bars_1m",
+      "rows": 10374,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SFIN"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/SGZH.parquet",
+      "sha256": "2bf00f506c93e5147b574e8f6d3876f84fd375c928487a6206dc51943c4bd6e5",
+      "kind": "bars_1m",
+      "rows": 120688,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SGZH"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/SIBN.parquet",
+      "sha256": "aa1ae700639b4f4a123884db46e30b9e71027331f5179f5e9a784f065b73f80e",
+      "kind": "bars_1m",
+      "rows": 118189,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SIBN"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/SMLT.parquet",
+      "sha256": "17dd020332a33ae2caeba157c66609ab5a0fa2db54417e6e0e3a956f4b53a78e",
+      "kind": "bars_1m",
+      "rows": 106311,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SMLT"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/SNGS.parquet",
+      "sha256": "b3fce01d7ebd059ea9bc56e5a3786f5ac3af0d4d1f642ee1b5c05f4efd8cfa99",
+      "kind": "bars_1m",
+      "rows": 149081,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SNGS"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/SNGSP.parquet",
+      "sha256": "e7677f63bf1bded7ba4239676b23e75ab9668ed81de324c0a4db87a15ba5536f",
+      "kind": "bars_1m",
+      "rows": 151730,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SNGSP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/SPBE.parquet",
+      "sha256": "96ed8f69603120233bd9309d1cfedd8289a248796774fb437365b565f3f26697",
+      "kind": "bars_1m",
+      "rows": 124898,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SPBE"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/SVAV.parquet",
+      "sha256": "6789e7d1f9f2453e4d6eb73ed9ca213c71b622f671ec155f37d13079e6c3d5c1",
+      "kind": "bars_1m",
+      "rows": 25050,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SVAV"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/TATN.parquet",
+      "sha256": "117b03b7752ef5953a313a4789fb319d2a6c9bbeb67f64d0140e2f965857d2eb",
+      "kind": "bars_1m",
+      "rows": 159099,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers TATN"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/TATNP.parquet",
+      "sha256": "63eb56ccb8cae165472cc78859e9b12002a99ebb7d8c5671006b2371b4ca3ed0",
+      "kind": "bars_1m",
+      "rows": 155562,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers TATNP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/TCSG.parquet",
+      "sha256": "09af53a743186bfcce31f03695c321e925e097adc278be7fd12d59632a5fb5b5",
+      "kind": "bars_1m",
+      "rows": 159554,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers TCSG"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/TGKA.parquet",
+      "sha256": "6bec54480510d7c7c4937928d123c88d4082a49e5de0a52ea5d01741aaed6347",
+      "kind": "bars_1m",
+      "rows": 94619,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers TGKA"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/TRMK.parquet",
+      "sha256": "0e215772224c52099908b499ea7107d530540865ce38eea5f7cb1eff4d3d446a",
+      "kind": "bars_1m",
+      "rows": 103936,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers TRMK"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/TRNFP.parquet",
+      "sha256": "1f46b2a5c009b17215bed2e2959c1217fbb1c71bda2704b134f5533b2cffb7ad",
+      "kind": "bars_1m",
+      "rows": 63210,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers TRNFP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/UNAC.parquet",
+      "sha256": "be6aa56030c4a136eedd0cf46b624e39946947c6e6292baac9917c2ba7004c20",
+      "kind": "bars_1m",
+      "rows": 50665,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers UNAC"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/UPRO.parquet",
+      "sha256": "20d5400214763f9f630cd1a045d12c14dd3ed8ba3c63054b9ae746e283905582",
+      "kind": "bars_1m",
+      "rows": 107506,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers UPRO"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/VKCO.parquet",
+      "sha256": "8e69cc3f7f2577a811dfa00b06973c4d5f4a0375bc7552953a6751fc416038b0",
+      "kind": "bars_1m",
+      "rows": 156311,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers VKCO"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/VTBR.parquet",
+      "sha256": "3ea56484ba07fbd54948f72ff93bb7caf154462409f6822eced7d036069f879b",
+      "kind": "bars_1m",
+      "rows": 161347,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers VTBR"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/WUSH.parquet",
+      "sha256": "9ceb97991c4f28cebcc1be8c5feb90c57948e045f5863aad3e6329a65111dc5a",
+      "kind": "bars_1m",
+      "rows": 6372,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers WUSH"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2022/YNDX.parquet",
+      "sha256": "e5be71a43a6a7f97f158a4690025e23a5795799976739b0b3489fcde9075ffcd",
+      "kind": "bars_1m",
+      "rows": 160106,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers YNDX"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/AFKS.parquet",
+      "sha256": "532ec448d162d5fccb712736da90449bf2330a115882c36f72ed99145d5ba6f5",
+      "kind": "bars_1m",
+      "rows": 196879,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers AFKS"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/AFLT.parquet",
+      "sha256": "b7930cc3a792204d276fbce305a4ba9ece2e7301a696314e45d481b9f8594035",
+      "kind": "bars_1m",
+      "rows": 203448,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers AFLT"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/AGRO.parquet",
+      "sha256": "655609f8531cc1c29e0e69b8bab48b705c11ba21865870871ab3b0f7906b83d6",
+      "kind": "bars_1m",
+      "rows": 173516,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers AGRO"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/AKRN.parquet",
+      "sha256": "98d502f6e847c0fe7c2683b93e5d1a90a6aa01730fe7ed86706122125e324d68",
+      "kind": "bars_1m",
+      "rows": 60585,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers AKRN"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/ALRS.parquet",
+      "sha256": "6fff03094e42e21d4bc6d91e857d10a99945fe9be9ddd99f71065ccb10b48791",
+      "kind": "bars_1m",
+      "rows": 205506,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers ALRS"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/AMEZ.parquet",
+      "sha256": "9ce52cc0e4cf77ab81e669b78761be3464ca72ecf12fc5fa69a28e1dad669b67",
+      "kind": "bars_1m",
+      "rows": 91382,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers AMEZ"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/ASTR.parquet",
+      "sha256": "7df25bbd92782ea11b3dc4777fa1f89f0331e5fe92d1ae4e4c8d8221820b971f",
+      "kind": "bars_1m",
+      "rows": 38507,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers ASTR"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/BANEP.parquet",
+      "sha256": "342ec841962cb92cb6f93ffeea2ef717d08f57c2613041cee123d21caa7a72fb",
+      "kind": "bars_1m",
+      "rows": 122004,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers BANEP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/BELU.parquet",
+      "sha256": "59a946a5ea123a94444025e6948c23f46a9246b40419f29e981858c969206f0a",
+      "kind": "bars_1m",
+      "rows": 179313,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers BELU"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/BLNG.parquet",
+      "sha256": "f1706386356678fd11352bec3f817e64a619a5b683856e31da76be2fbd611f6d",
+      "kind": "bars_1m",
+      "rows": 92116,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers BLNG"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/BSPB.parquet",
+      "sha256": "195016560a5e92f9552f51bb7c4b90b9c3a9ffdfac52b53b9e21847d7cf0acee",
+      "kind": "bars_1m",
+      "rows": 134065,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers BSPB"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/CBOM.parquet",
+      "sha256": "61184e0cccd64c4f6e6ab0133aa53745f9fdce0042977ec94bb1d91a101b6f71",
+      "kind": "bars_1m",
+      "rows": 165437,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers CBOM"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/CHMF.parquet",
+      "sha256": "54f460fadfd4168d1d3317471c272cf718b2308acc8224d3a49170f849ce2e93",
+      "kind": "bars_1m",
+      "rows": 203943,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers CHMF"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/DSKY.parquet",
+      "sha256": "b806e4de0a68284549e4942e870e1791f6f22ce7f11337663afcad7e5c479f98",
+      "kind": "bars_1m",
+      "rows": 133234,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers DSKY"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/ENPG.parquet",
+      "sha256": "aa645884cbae20e1e8c85a91a16c2a13f7b2f1b81aa0eb5960f9dbdc74ad00fc",
+      "kind": "bars_1m",
+      "rows": 173769,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers ENPG"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/EUTR.parquet",
+      "sha256": "bd1b104b80867071bebb0168ce0f6757eac0974e51b849148ff5039a3fc3bff8",
+      "kind": "bars_1m",
+      "rows": 12772,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers EUTR"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/FEES.parquet",
+      "sha256": "3b7a1212339e137a56f763c06c4390b04a019cf4b95bb3a069b019d7f4521930",
+      "kind": "bars_1m",
+      "rows": 183196,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers FEES"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/FESH.parquet",
+      "sha256": "e66cc8a39d7d8d1f01b0acc7628d175913fd38ff2f6336ce99eba4c62ef0077f",
+      "kind": "bars_1m",
+      "rows": 164196,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers FESH"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/FIVE.parquet",
+      "sha256": "4df0633c8d6dd4147e4d0a5c0fb9343ea3cb6ec32fcf6aa2ec0d77126a36124f",
+      "kind": "bars_1m",
+      "rows": 192337,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers FIVE"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/FIXP.parquet",
+      "sha256": "0e02a812d279c07e3a22a719635f8fd5934b56f245e25db75e54739de9dcaaa1",
+      "kind": "bars_1m",
+      "rows": 181670,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers FIXP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/FLOT.parquet",
+      "sha256": "3724cd639d2589172173d8f77ea69f604828ba4550db9dfb7083974d622e0629",
+      "kind": "bars_1m",
+      "rows": 190970,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers FLOT"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/GAZP.parquet",
+      "sha256": "8d69aaad1cde104275c9857b5ccdff76232820e8c04af3c58c5ba500f1514d13",
+      "kind": "bars_1m",
+      "rows": 206207,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers GAZP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/GLTR.parquet",
+      "sha256": "0aa9d8d6022bb05d6109e370132d6cc07088c501c305aabe55cb9d0e68a4e39e",
+      "kind": "bars_1m",
+      "rows": 189282,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers GLTR"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/GMKN.parquet",
+      "sha256": "e79b2591f633aea40b4cd8b8229119bccd626021f410ec432e87c569b8cfe2e1",
+      "kind": "bars_1m",
+      "rows": 198223,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers GMKN"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/GTRK.parquet",
+      "sha256": "61f62b3265ef64cf24bf135927c5556173ed5677c6035a64a26658a6b9c83897",
+      "kind": "bars_1m",
+      "rows": 101954,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers GTRK"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/HYDR.parquet",
+      "sha256": "b5c00e0b1c4395fcbb33012950c1fea5fac56e6bc41ad616f020c6eb5e4d5d1b",
+      "kind": "bars_1m",
+      "rows": 180193,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers HYDR"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/IRAO.parquet",
+      "sha256": "af1d19a8f0ef47259d2d63d9e1a3a47cc094abe4eb04cb1db9c971784e1d7b5a",
+      "kind": "bars_1m",
+      "rows": 203473,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers IRAO"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/IRKT.parquet",
+      "sha256": "cfe8f7476b917861462df0dbb3b9dd0cc46adf0824e421d3b4a8c92325a8783c",
+      "kind": "bars_1m",
+      "rows": 98683,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers IRKT"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/ISKJ.parquet",
+      "sha256": "c0a5273e02e097898319fe06bde19595b567d0761c18b365b0e0ba10cd5baa72",
+      "kind": "bars_1m",
+      "rows": 69917,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers ISKJ"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/KMAZ.parquet",
+      "sha256": "5365af0a92d7a58c61d77a498cc00d15b7a3078c17d3811f69143084561f573c",
+      "kind": "bars_1m",
+      "rows": 117528,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers KMAZ"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/LIFE.parquet",
+      "sha256": "b6e1372b1fabb5d3020044bb73e4447c30d74f1b004ec86910791892a7a6e2c3",
+      "kind": "bars_1m",
+      "rows": 116818,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers LIFE"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/LKOH.parquet",
+      "sha256": "daa7980f75a2e58330908275003cc094fa365277300a151c6723f529878dbbe2",
+      "kind": "bars_1m",
+      "rows": 205831,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers LKOH"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/LNZL.parquet",
+      "sha256": "8deccceb5ec44971197e8aa6c459708de52c0ef5b79852888e0dcabcb6543368",
+      "kind": "bars_1m",
+      "rows": 53883,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers LNZL"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/LSNG.parquet",
+      "sha256": "34e5c5fb9336772c29ed23a406a2d9776646447764f350b694a9bc913a025a5d",
+      "kind": "bars_1m",
+      "rows": 95924,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers LSNG"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/LSRG.parquet",
+      "sha256": "a32516dd5fb78ef13a73432df482b3109a930e53e004c1b77458fa044b8aa8d8",
+      "kind": "bars_1m",
+      "rows": 120471,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers LSRG"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/MAGN.parquet",
+      "sha256": "c0e5906c0341988ea769b2361090233886ad7ecaff7627838e2b83f37e4d9f6d",
+      "kind": "bars_1m",
+      "rows": 204514,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers MAGN"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/MGNT.parquet",
+      "sha256": "6125750e414c8156d278cfaedb8da2b4c61e1024b5de765c09c856cee70eb838",
+      "kind": "bars_1m",
+      "rows": 202195,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers MGNT"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/MOEX.parquet",
+      "sha256": "cf48ed6e5962e59090bf129130c3e4b94f42a05482ce07e5a5885674dca50c84",
+      "kind": "bars_1m",
+      "rows": 203477,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers MOEX"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/MSNG.parquet",
+      "sha256": "17054851ee68c8eafb237159924e7f0714f111dbd891020f8015a469791cd87a",
+      "kind": "bars_1m",
+      "rows": 120341,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers MSNG"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/MTLR.parquet",
+      "sha256": "4f0abb24f613acb0d78d4aa2699f96f6c89023eb115d515dfa0ea9220635874d",
+      "kind": "bars_1m",
+      "rows": 192704,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers MTLR"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/MTLRP.parquet",
+      "sha256": "d53643977021e5b276038114fc1348676e65dc8aea18ba5f62f68012ee851813",
+      "kind": "bars_1m",
+      "rows": 165828,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers MTLRP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/MTSS.parquet",
+      "sha256": "0ba7fac09e964cb5111e5914ea6397937143cc8adbb07d5829643fca463c0ef2",
+      "kind": "bars_1m",
+      "rows": 199882,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers MTSS"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/MVID.parquet",
+      "sha256": "a29714d2172a2bc0101cb3288448aaff538b062ea45145e1f274d2175aa13977",
+      "kind": "bars_1m",
+      "rows": 176407,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers MVID"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/NLMK.parquet",
+      "sha256": "e4a2bf72a393517c1d8229fed8e2d2d2595b8af08497561b4f3a835bfb9d8535",
+      "kind": "bars_1m",
+      "rows": 201751,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers NLMK"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/NMTP.parquet",
+      "sha256": "cf1599d9f3f664f76c14ca43802f8f029f46c5334f94f44ade8bfdc1ffa4d4c1",
+      "kind": "bars_1m",
+      "rows": 128949,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers NMTP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/NVTK.parquet",
+      "sha256": "14cd27ca7df11d3b9b242676f1b169e36cd3cf38c1e4e2da61527de542edcd16",
+      "kind": "bars_1m",
+      "rows": 205104,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers NVTK"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/OGKB.parquet",
+      "sha256": "3454d375333d00a12f9b7e27b09063b013ae049020e3e864c0a3090bfb0ba3d7",
+      "kind": "bars_1m",
+      "rows": 174007,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers OGKB"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/OZON.parquet",
+      "sha256": "5e015803aead87c674982f1da8ed2c0a01b60f54599f8c6ab367813717e92799",
+      "kind": "bars_1m",
+      "rows": 198949,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers OZON"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/PHOR.parquet",
+      "sha256": "95fe96cb95720d914b3fa09acf7d139e4a19234b11cc982ed312e23e2b2fe2c0",
+      "kind": "bars_1m",
+      "rows": 192566,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers PHOR"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/PIKK.parquet",
+      "sha256": "58dbcfce102b49f702f36fc2f5412fdb309c1efd669031630f30ab913c84d30d",
+      "kind": "bars_1m",
+      "rows": 186201,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers PIKK"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/PLZL.parquet",
+      "sha256": "9a1cbed466c9341e71a9f2fae3f929d6413a8169ab3dfa74129c39a5dddb0c91",
+      "kind": "bars_1m",
+      "rows": 198130,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers PLZL"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/POLY.parquet",
+      "sha256": "f7f6f452ece5c668e381e7d1959fd64de657f268c1eefd77f557862ada6d0453",
+      "kind": "bars_1m",
+      "rows": 172493,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers POLY"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/POSI.parquet",
+      "sha256": "834c2fa55a17814def83805568c692fe1549bae9413ff0c12ba6cd6af0f4fee2",
+      "kind": "bars_1m",
+      "rows": 195808,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers POSI"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/QIWI.parquet",
+      "sha256": "fe54d4fc47d2c43cd3ebaa315f9d732f6a13a85bd569579820103f9d5ee5b9a0",
+      "kind": "bars_1m",
+      "rows": 161123,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers QIWI"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/RASP.parquet",
+      "sha256": "3108f30ce1a296700979068e87f2a8353fca59603ca04012e634d08250c0d1b7",
+      "kind": "bars_1m",
+      "rows": 124339,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers RASP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/RNFT.parquet",
+      "sha256": "d376dae41f6bed2ffcb0f33b53eaa0fa18843c20b9e21118c0bca6a904539e4a",
+      "kind": "bars_1m",
+      "rows": 137982,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers RNFT"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/ROLO.parquet",
+      "sha256": "a9c378124d8f4368a1f456409d3d9ebb3a23827c07203ab30690c2c590494785",
+      "kind": "bars_1m",
+      "rows": 112543,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers ROLO"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/ROSN.parquet",
+      "sha256": "921168357d640add5daad54a02922fc9d1621a1b51cf1a1fb492f8de7a128c74",
+      "kind": "bars_1m",
+      "rows": 206112,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers ROSN"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/RTKM.parquet",
+      "sha256": "49a4eb8f27fdbd89d8b0f13700c0c446fcf7224051bd66f47bf757d8d39a6f63",
+      "kind": "bars_1m",
+      "rows": 186184,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers RTKM"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/RUAL.parquet",
+      "sha256": "821fa9ed7aea69c811653e695feebdc27a678e704fa4067eae447212645879ee",
+      "kind": "bars_1m",
+      "rows": 203675,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers RUAL"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/SBER.parquet",
+      "sha256": "3e71e23f20851239f7c959ac1770b1cda6d2dcd682b78071c8c4b59282ede32a",
+      "kind": "bars_1m",
+      "rows": 206231,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SBER"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/SBERP.parquet",
+      "sha256": "cc8aacee555618b8004811f6f5b45cdfefeb3862982db2a1ade3950b124d4504",
+      "kind": "bars_1m",
+      "rows": 202565,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SBERP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/SELG.parquet",
+      "sha256": "d4ff53ff2c7ba2136f71e462ae6ba5a9fd89e7501ab8d5c08ef0e7cde19ab3a1",
+      "kind": "bars_1m",
+      "rows": 146135,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SELG"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/SFIN.parquet",
+      "sha256": "e51856b8d306629286c52394ca7e21666bf66cdd894ab3aa645d0725e08cb835",
+      "kind": "bars_1m",
+      "rows": 64995,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SFIN"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/SGZH.parquet",
+      "sha256": "d51237718cebe43db99a46c9ae9c94ffb2c5217ec6548604c2ffe8bb795211f4",
+      "kind": "bars_1m",
+      "rows": 190904,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SGZH"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/SIBN.parquet",
+      "sha256": "7f8b824d25482d51ba6f97fa8413c2940dae48e429aabbde1f706587802156bc",
+      "kind": "bars_1m",
+      "rows": 186050,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SIBN"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/SMLT.parquet",
+      "sha256": "bcd23e65389039007fbb121e2a604ceb985a009c8a96732b3762c65dea82d6e5",
+      "kind": "bars_1m",
+      "rows": 179434,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SMLT"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/SNGS.parquet",
+      "sha256": "f3fb37a00153e50a9d6912f201df02848c6f81a7b57f06e36b38e40147598bac",
+      "kind": "bars_1m",
+      "rows": 190806,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SNGS"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/SNGSP.parquet",
+      "sha256": "fb4ce7e2f76a0fea076887807c68d6d2aa8dd22cdf35e9348b3b601691ef76a3",
+      "kind": "bars_1m",
+      "rows": 196253,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SNGSP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/SOFL.parquet",
+      "sha256": "5e121eaa2d5eec57024e4770824cd6fd1b9a90c815363cca177e0495232b9631",
+      "kind": "bars_1m",
+      "rows": 43184,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SOFL"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/SPBE.parquet",
+      "sha256": "422d0636c7ccb29f33dc7ab86472170b7561157c3d1a763ec1be828219710b92",
+      "kind": "bars_1m",
+      "rows": 192178,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SPBE"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/SVAV.parquet",
+      "sha256": "54ccd250fdcd4a44c00f1e9ba2f65624ab1bd54fa42c3e42908ba21e4a374ae9",
+      "kind": "bars_1m",
+      "rows": 103924,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SVAV"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/SVCB.parquet",
+      "sha256": "5f8b2a1749f627f66a33f38c1c30b67cfd80d720e7bc718da53f210aceaf739e",
+      "kind": "bars_1m",
+      "rows": 5345,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SVCB"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/TATN.parquet",
+      "sha256": "41809bb267af247f92ee6b130c159f7d88fbf6afca0b566411ffb8f929a66595",
+      "kind": "bars_1m",
+      "rows": 205363,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers TATN"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/TATNP.parquet",
+      "sha256": "7ddd769af4b33d415d2bf6a0a803f7a97b3028c0b1ef9ef8f425996b15030485",
+      "kind": "bars_1m",
+      "rows": 198327,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers TATNP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/TCSG.parquet",
+      "sha256": "7457f16ec0fac753e50157d70ca7e24d9b7d91c8b93a5288ce95f72f341affc5",
+      "kind": "bars_1m",
+      "rows": 203869,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers TCSG"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/TGKA.parquet",
+      "sha256": "b4c04d2fdbb2ea015e43665e851c86d98991d81e60419e41eb2449153d36974d",
+      "kind": "bars_1m",
+      "rows": 118357,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers TGKA"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/TRMK.parquet",
+      "sha256": "2169d7e55b8bd2bbcf4732beec43cbf8d0fd4108d92f6a6e6c95b4c0bccd93e8",
+      "kind": "bars_1m",
+      "rows": 136805,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers TRMK"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/TRNFP.parquet",
+      "sha256": "143a9e7ff08bf43b69e0e197e44dd8068f650f68c40c84298a5be04ea1613eb3",
+      "kind": "bars_1m",
+      "rows": 139611,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers TRNFP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/UGLD.parquet",
+      "sha256": "9439687bbf229fc4bf6ff83d5cf31c0102afff5efca8b3bd5b3dd28a7e7d965d",
+      "kind": "bars_1m",
+      "rows": 14304,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers UGLD"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/UNAC.parquet",
+      "sha256": "3abe157a22ad701bd6f60862e0f00e930aea1765d5eed97e9d4468ce586ac008",
+      "kind": "bars_1m",
+      "rows": 106274,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers UNAC"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/UPRO.parquet",
+      "sha256": "27234b5d0343fd6269e16d899a2f9c1a7e677667abf075c33fa2c7819b079efc",
+      "kind": "bars_1m",
+      "rows": 169958,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers UPRO"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/VKCO.parquet",
+      "sha256": "f855e67ff25e99e053cde9313ce8920d17ecf6ac8b19eb4076a038c56245034e",
+      "kind": "bars_1m",
+      "rows": 183166,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers VKCO"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/VTBR.parquet",
+      "sha256": "25d13067cd814b8bf4d550afafd60f84831920398e16b2ea903d4a141bbac895",
+      "kind": "bars_1m",
+      "rows": 206181,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers VTBR"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/WUSH.parquet",
+      "sha256": "a1814ea7a6fe15181f0c08834f7836d500fada264189fba0ec77088f1f6371ac",
+      "kind": "bars_1m",
+      "rows": 131367,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers WUSH"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2023/YNDX.parquet",
+      "sha256": "aa0dd4a6e9fd541cb0c8a32b9e54081a74914cca0f30b20c28f4a4487464adbd",
+      "kind": "bars_1m",
+      "rows": 204497,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers YNDX"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/AFKS.parquet",
+      "sha256": "a32c5e2a3d185122c7fed3806d3a1b7951a832a95561e8bdf4a9c0adc917616c",
+      "kind": "bars_1m",
+      "rows": 201224,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers AFKS"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/AFLT.parquet",
+      "sha256": "a894b0918f622d51241b96462d480d61130b2af918829e6987a7f8cdd65a8834",
+      "kind": "bars_1m",
+      "rows": 205996,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers AFLT"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/AGRO.parquet",
+      "sha256": "41fbe8ddc568c06594387a075a1f4fba1894b94ef82895077a88af81269d22dd",
+      "kind": "bars_1m",
+      "rows": 163863,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers AGRO"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/AKRN.parquet",
+      "sha256": "40b44315050fd9b91eb32d1ec8c2f3930c178afd9214332488e1fdc199ebc56b",
+      "kind": "bars_1m",
+      "rows": 39943,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers AKRN"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/ALRS.parquet",
+      "sha256": "b46a8139dadbf426cd61b63a752d85fae2a5266cab388f0a2977dd4f871ecea7",
+      "kind": "bars_1m",
+      "rows": 205915,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers ALRS"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/AMEZ.parquet",
+      "sha256": "7b9974711dc01190932b89ddd779b4d1557bc5519d11b8b7e2fac69f921bd055",
+      "kind": "bars_1m",
+      "rows": 76169,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers AMEZ"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/ASTR.parquet",
+      "sha256": "8b4fc586dfd6c8c9edf27d4bc9e180cc87fbcdb5ebb9795585c29ca387e9acc2",
+      "kind": "bars_1m",
+      "rows": 201682,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers ASTR"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/BANEP.parquet",
+      "sha256": "c0ca5515a09b5902713d788a18f120a0bc3d63f30746c880fe34b16ff88790b4",
+      "kind": "bars_1m",
+      "rows": 167112,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers BANEP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/BELU.parquet",
+      "sha256": "1f71c6325f194e58e7cae533f3a8698cb1c7a9828d4786e878c6a7a53482e9c9",
+      "kind": "bars_1m",
+      "rows": 184273,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers BELU"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/BLNG.parquet",
+      "sha256": "e4560b1cc79f80255eecd88319c49a61ba7d6336023cae0aa403ffd149ef6835",
+      "kind": "bars_1m",
+      "rows": 41789,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers BLNG"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/BSPB.parquet",
+      "sha256": "d92b55fdc8100dc5786ed9e032190eba39cb15f42c2ca51eaed4227e6f0aa196",
+      "kind": "bars_1m",
+      "rows": 189059,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers BSPB"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/CBOM.parquet",
+      "sha256": "d438ff28676fbcddbcc1fcd0618015c50164f3d35b207fe317c07ddc13223a8b",
+      "kind": "bars_1m",
+      "rows": 137313,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers CBOM"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/CHMF.parquet",
+      "sha256": "1482e7803d8ea20802d802299670e5fcbefe8d5f7fc33c5f1899a71d0e7d525c",
+      "kind": "bars_1m",
+      "rows": 206235,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers CHMF"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/DSKY.parquet",
+      "sha256": "fe6b85824e3d090a28feca0837da1eb1d7684a2f35f4fa4adc0d5b4da4a41b5d",
+      "kind": "bars_1m",
+      "rows": 21547,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers DSKY"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/ENPG.parquet",
+      "sha256": "cd5410d923059103275fe4c931662270ea3dfb691f1d97071b115ef242e1ce92",
+      "kind": "bars_1m",
+      "rows": 172706,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers ENPG"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/EUTR.parquet",
+      "sha256": "826eba0eea109a2a16f01a250a750fc782fcaf2b391d7887060ff8aab797d0e1",
+      "kind": "bars_1m",
+      "rows": 133747,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers EUTR"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/FEES.parquet",
+      "sha256": "265a2d1335c1127be3ded3115736a1c31e5fb51676475ee8a375f40a356840ff",
+      "kind": "bars_1m",
+      "rows": 182963,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers FEES"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/FESH.parquet",
+      "sha256": "b7f2266624efdf41fadea82b8e7563c17715c42637e973e0245372001de9a9f4",
+      "kind": "bars_1m",
+      "rows": 185233,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers FESH"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/FIVE.parquet",
+      "sha256": "f17f44173c11b08af00f7e21dd4ebebf02d9b7b0580eabc7278da19798ef1ec6",
+      "kind": "bars_1m",
+      "rows": 50377,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers FIVE"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/FIXP.parquet",
+      "sha256": "fca2601fbc39501b8d2f88f6e23d2605aab54db08c2e94f77cdc3dfb3267977c",
+      "kind": "bars_1m",
+      "rows": 180979,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers FIXP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/FLOT.parquet",
+      "sha256": "79e377c09a5c211c292041bf40febfb21f53b4188d7be53ddd86828a73bf40dc",
+      "kind": "bars_1m",
+      "rows": 203022,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers FLOT"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/GAZP.parquet",
+      "sha256": "a40fca874d597230769808e32b9b03242566661995878daa0e17a8211193ffb7",
+      "kind": "bars_1m",
+      "rows": 207401,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers GAZP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/GLTR.parquet",
+      "sha256": "9bca288533d1b442dcb1696084e29ac3b2276ddb0f1335dbc3eda912397a5b4f",
+      "kind": "bars_1m",
+      "rows": 155725,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers GLTR"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/GMKN.parquet",
+      "sha256": "24001eaeeac834ded4e1acdf1a0a86d53a853fabad961d16820cf67fa7aa8838",
+      "kind": "bars_1m",
+      "rows": 201073,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers GMKN"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/GTRK.parquet",
+      "sha256": "7955c96617294d92a362b65789811c8c6e899bcac1924b94b9df6770248832ba",
+      "kind": "bars_1m",
+      "rows": 112004,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers GTRK"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/HEAD.parquet",
+      "sha256": "41c3bb9c59ea39d4445e5116ba99eb8e65da5073f56bedd16ff82a21cba8d7da",
+      "kind": "bars_1m",
+      "rows": 38307,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers HEAD"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/HYDR.parquet",
+      "sha256": "f8eb2c4e5a94d9b564b97f5c0502f19ae0547bf487371202a15ab6780f9abd27",
+      "kind": "bars_1m",
+      "rows": 187272,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers HYDR"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/IRAO.parquet",
+      "sha256": "f4b4104c8fbe0ec0cceb731947d5c45bb2576aef7eef493cdb540f0140a18336",
+      "kind": "bars_1m",
+      "rows": 204743,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers IRAO"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/IRKT.parquet",
+      "sha256": "425e27ed754a6220a729fee11a0a770620e3590c88aa90b13276c1bad368e1d5",
+      "kind": "bars_1m",
+      "rows": 138816,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers IRKT"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/IVAT.parquet",
+      "sha256": "ac5635c2baed78461f850c65b2833aa02edd27a24cfb7237e083f961f16d67c6",
+      "kind": "bars_1m",
+      "rows": 59923,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers IVAT"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/KMAZ.parquet",
+      "sha256": "f59beb800630146ad5e4b9fdcd39a1f7089398c9d6252a0168beeadb350512c2",
+      "kind": "bars_1m",
+      "rows": 140777,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers KMAZ"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/LIFE.parquet",
+      "sha256": "a1212241ad4b8f28fe275f66bef0e96992893ca291626dde68b46f4c21177edd",
+      "kind": "bars_1m",
+      "rows": 11211,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers LIFE"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/LKOH.parquet",
+      "sha256": "574abca08f502dd08c16bb72fc926cf97c0738080934a84fd1add707ff96afaa",
+      "kind": "bars_1m",
+      "rows": 206914,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers LKOH"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/LNZL.parquet",
+      "sha256": "2742ba99b8497f51a3f94fb4321371f8b5f7c255bb3b00c9738c287135161173",
+      "kind": "bars_1m",
+      "rows": 38979,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers LNZL"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/LSNG.parquet",
+      "sha256": "089ae6db888dd5dc68836268225c3904459ebfb6b670214b7c9ac5e885a53b3d",
+      "kind": "bars_1m",
+      "rows": 58045,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers LSNG"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/LSRG.parquet",
+      "sha256": "b46bc519e3dfda503dcde6535b5d83849bbb73d238953cfdfbcf899dcfa05c9b",
+      "kind": "bars_1m",
+      "rows": 123088,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers LSRG"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/MAGN.parquet",
+      "sha256": "fa912bda1f52d700870dbe4fb5c80470f6937b08b93696b1db74f4d221347fa5",
+      "kind": "bars_1m",
+      "rows": 206334,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers MAGN"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/MGNT.parquet",
+      "sha256": "8a0912af1112f19666915654f98af2f55d63d3bf921548cbeb1aa345caa9cb9c",
+      "kind": "bars_1m",
+      "rows": 201716,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers MGNT"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/MOEX.parquet",
+      "sha256": "acd9cf2f6073904114293b4165cdd0fbbe2946517b524f31f93d690783b4b6d2",
+      "kind": "bars_1m",
+      "rows": 204619,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers MOEX"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/MSNG.parquet",
+      "sha256": "2efb38719e8313af497728310f58fa397d19d8c8d149abe361acd1bb213e1476",
+      "kind": "bars_1m",
+      "rows": 126450,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers MSNG"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/MTLR.parquet",
+      "sha256": "f08398354ac66c60c2989e6ba9eb99ac46b364e304454dfa2400f8cb411dd634",
+      "kind": "bars_1m",
+      "rows": 207096,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers MTLR"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/MTLRP.parquet",
+      "sha256": "d57a95647451970892cac33df76a9f187805865c20592c83d8ad0a2911cf757d",
+      "kind": "bars_1m",
+      "rows": 186005,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers MTLRP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/MTSS.parquet",
+      "sha256": "a00fb837e021dce66ab785c6c0a9e2701ff3ebdf516dad44f0b9a641b61e4404",
+      "kind": "bars_1m",
+      "rows": 202878,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers MTSS"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/MVID.parquet",
+      "sha256": "f78a41e7978b4bb98a22e54d110a402365261280583141f6d5422f703cb20c7f",
+      "kind": "bars_1m",
+      "rows": 192231,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers MVID"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/NLMK.parquet",
+      "sha256": "a24d5e0a9ab9d2ee729b09a5d217bfef7a41794cd3bc5c3b98f765f518f6430d",
+      "kind": "bars_1m",
+      "rows": 205212,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers NLMK"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/NMTP.parquet",
+      "sha256": "74d9bf3c0a65fe9810fc9e39bb245871418733aa0c06bf4152436c892bac9d4a",
+      "kind": "bars_1m",
+      "rows": 164090,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers NMTP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/NVTK.parquet",
+      "sha256": "456366ec2148ed63db837a69dccca68b4b47160a5381d242e075f9938ac4d6c2",
+      "kind": "bars_1m",
+      "rows": 207052,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers NVTK"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/OGKB.parquet",
+      "sha256": "f8b958aa4f65f7d0f65b8988f93f2342d6e6c8a4409b970e7b0bd540b4d04a02",
+      "kind": "bars_1m",
+      "rows": 153791,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers OGKB"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/OZON.parquet",
+      "sha256": "609eed42df294c5e3220b62f42cc898e3b4f4df7afc1362b12c380d1a53506be",
+      "kind": "bars_1m",
+      "rows": 204505,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers OZON"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/OZPH.parquet",
+      "sha256": "06e76e5e614cfecc0414239970c57ca4e968e01ae82aa5acf16ca45a122df857",
+      "kind": "bars_1m",
+      "rows": 26395,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers OZPH"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/PHOR.parquet",
+      "sha256": "fd56b5a43d0126a3a7f40ab1f56da82561556a8e521d685da059b1f530769936",
+      "kind": "bars_1m",
+      "rows": 187772,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers PHOR"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/PIKK.parquet",
+      "sha256": "5f2d620d51f6343d190953ddeab25c4246dede767a42c1f429788c2aa7632b06",
+      "kind": "bars_1m",
+      "rows": 187431,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers PIKK"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/PLZL.parquet",
+      "sha256": "b4969655d54ffe65c61f342d2fff52ad1448d77ba692d5f179ca46d897a8eec1",
+      "kind": "bars_1m",
+      "rows": 197490,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers PLZL"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/POLY.parquet",
+      "sha256": "38ae3d829ea4261ef1ecdee1419c98d6b9e153bde283cfb5c9bed2ad1e301949",
+      "kind": "bars_1m",
+      "rows": 139185,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers POLY"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/POSI.parquet",
+      "sha256": "4529e1f9a672bf44b3195b689b918c9113aee3cb98050e9b0718b5d7a14ddca7",
+      "kind": "bars_1m",
+      "rows": 196629,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers POSI"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/QIWI.parquet",
+      "sha256": "44283513a69e6fb7b98cf6bd447cf20c1ba5b51ff955cd417b3c904f352e5d1b",
+      "kind": "bars_1m",
+      "rows": 150363,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers QIWI"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/RASP.parquet",
+      "sha256": "7eecc4cde93a45f2d90c16ae0253999dbd162b99229f5890c004968bfd7513a1",
+      "kind": "bars_1m",
+      "rows": 143470,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers RASP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/RNFT.parquet",
+      "sha256": "4db0e72912f2fdcda018754e7b49978a28f26a6829595310d29daeda09614182",
+      "kind": "bars_1m",
+      "rows": 201479,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers RNFT"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/ROLO.parquet",
+      "sha256": "cc30bcdb27819186cae6a63f7836d6fb86ca626aecfa1fe8fe0d655b86b75650",
+      "kind": "bars_1m",
+      "rows": 98783,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers ROLO"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/ROSN.parquet",
+      "sha256": "ee430a4438ef78609f00fe063289b4c957ab2c0da9d7863e8d6f5252fe031e4f",
+      "kind": "bars_1m",
+      "rows": 207400,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers ROSN"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/RTKM.parquet",
+      "sha256": "0de26537eff2b4c1dc9578d68cd69db298b748bb6cd8daecbb65eabe57335c6c",
+      "kind": "bars_1m",
+      "rows": 193735,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers RTKM"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/RUAL.parquet",
+      "sha256": "0b4501ddd67ca785be238204e3c17b98cdfb1984f2ef200984ef5f075836bae3",
+      "kind": "bars_1m",
+      "rows": 202718,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers RUAL"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/SBER.parquet",
+      "sha256": "e418e4f80364c62fd4d6927b5954d6640f59881a223cea6cf33cce5bf92c71d7",
+      "kind": "bars_1m",
+      "rows": 207458,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SBER"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/SBERP.parquet",
+      "sha256": "133f3a4a03cb853257abd048e1ead417dd3451977fbafd8bdd4565fcd74c345b",
+      "kind": "bars_1m",
+      "rows": 202493,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SBERP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/SELG.parquet",
+      "sha256": "6091d97e7364999aadf32c761f9a6c8d67bd5669d29df0ca6d2a7f4527d26172",
+      "kind": "bars_1m",
+      "rows": 188732,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SELG"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/SFIN.parquet",
+      "sha256": "f3d330f1a45554c8e6c9c2199e5da7b003ba55241ba2ece65711fbf5f1ccaf7d",
+      "kind": "bars_1m",
+      "rows": 157085,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SFIN"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/SGZH.parquet",
+      "sha256": "e34b617a03ef06995e13714a8c48d4f11b921cdfa3dbfbc452f8b86c22a19b8f",
+      "kind": "bars_1m",
+      "rows": 203136,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SGZH"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/SIBN.parquet",
+      "sha256": "f4a8c9eeb814ff14f260e761acef6026eb4ee85cb51d70e5242dc23e39eee33d",
+      "kind": "bars_1m",
+      "rows": 203268,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SIBN"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/SMLT.parquet",
+      "sha256": "0a5eb53ce9412c6f516552722c4674374937b5f4cfbc077d90e4ed90f77228ed",
+      "kind": "bars_1m",
+      "rows": 196809,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SMLT"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/SNGS.parquet",
+      "sha256": "0f4a5322ac4f8326d1cf7907454d4d858dedd79631eb9936cc65f46f27d51257",
+      "kind": "bars_1m",
+      "rows": 198775,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SNGS"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/SNGSP.parquet",
+      "sha256": "717f96ee46af16031a8307620e04c8e8d7854fad1a6b77705a647b183fa4e745",
+      "kind": "bars_1m",
+      "rows": 203229,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SNGSP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/SOFL.parquet",
+      "sha256": "4034c09fa3c68a608815062214d71a31981a98579213df37f86f68fb3a5be288",
+      "kind": "bars_1m",
+      "rows": 181572,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SOFL"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/SPBE.parquet",
+      "sha256": "ff1913d76e3fcbf9381beb99df215cd8cf96f1c554a78bbbf6a0f75e3180097f",
+      "kind": "bars_1m",
+      "rows": 195077,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SPBE"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/SVAV.parquet",
+      "sha256": "938588f7fe0623295a18bbc39e940d5aa68692f65c3328603441a9431ef9e1fe",
+      "kind": "bars_1m",
+      "rows": 147635,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SVAV"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/SVCB.parquet",
+      "sha256": "e95b44ddeb6e59a63d26e5c63549375736b7f8d15c71fb7a211ae286bb49d022",
+      "kind": "bars_1m",
+      "rows": 190598,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SVCB"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/T.parquet",
+      "sha256": "7fa35e5655df03516f993abc92c2eb29964e52b9187f825cfaddefb7ae7b13b9",
+      "kind": "bars_1m",
+      "rows": 34782,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers T"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/TATN.parquet",
+      "sha256": "063b1eaa61d85512371203e788bbb069cbc16a2439eeb85a4f4dc673e14798b3",
+      "kind": "bars_1m",
+      "rows": 206648,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers TATN"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/TATNP.parquet",
+      "sha256": "8878236be35928742602e8162d79b266458e72ee66583f70d2c46e2fb8dea2ca",
+      "kind": "bars_1m",
+      "rows": 201422,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers TATNP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/TCSG.parquet",
+      "sha256": "217edd7ac61481133739b1e02200fb2843c3b33b9ec8c429700feb8875cc0241",
+      "kind": "bars_1m",
+      "rows": 171926,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers TCSG"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/TGKA.parquet",
+      "sha256": "9d803952c7e603550004d06a309f2a7fa2042e3750bf915c6829fe10e3651885",
+      "kind": "bars_1m",
+      "rows": 126507,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers TGKA"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/TRMK.parquet",
+      "sha256": "022d845d40854d693b306f8aff5a1cf77130818522c60a4ad39641f4d34ca639",
+      "kind": "bars_1m",
+      "rows": 190136,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers TRMK"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/TRNFP.parquet",
+      "sha256": "a6415edb67f755143361ed75d2071a99092febe9f4b1f77f4d5a82e9ca35f5fb",
+      "kind": "bars_1m",
+      "rows": 198062,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers TRNFP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/UGLD.parquet",
+      "sha256": "314ed18416c0fd52231a4b7a2d373fbfffef6f79dba0b71560e1aa71d4e874b4",
+      "kind": "bars_1m",
+      "rows": 136268,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers UGLD"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/UNAC.parquet",
+      "sha256": "5e2217bbf108c8d7dc09372d1263396e1ae2e053c82bc412e23787e20807aea7",
+      "kind": "bars_1m",
+      "rows": 151529,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers UNAC"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/UPRO.parquet",
+      "sha256": "a1c064e486b7dbbbdb01d24536ea5fc84014e19743bbcceb4ae1ee20c0af18d1",
+      "kind": "bars_1m",
+      "rows": 176102,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers UPRO"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/UWGN.parquet",
+      "sha256": "857353f2ca10b7c29e9b63ea988d3406039c1747ff9579df97c307f40aa820b8",
+      "kind": "bars_1m",
+      "rows": 13587,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers UWGN"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/VKCO.parquet",
+      "sha256": "ec749b784f2a32ac36d385ac2ec7ec2a76677eb46ac6a9cec88bcd4a01383275",
+      "kind": "bars_1m",
+      "rows": 204759,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers VKCO"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/VTBR.parquet",
+      "sha256": "f7df8997fcf0a4b35d2659f4e733bb64938a1c0121eec1898a16b42f50e44329",
+      "kind": "bars_1m",
+      "rows": 204207,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers VTBR"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/WUSH.parquet",
+      "sha256": "d3ba7f77cddad279153aa22a6013c3bdc6a345144a663122dce0dd640010ecb0",
+      "kind": "bars_1m",
+      "rows": 184757,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers WUSH"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/YDEX.parquet",
+      "sha256": "e9acfffda57599bb2ea0d5e790eae54044899f6f73eec905fd788e38e58fa2ab",
+      "kind": "bars_1m",
+      "rows": 92915,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers YDEX"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2024/YNDX.parquet",
+      "sha256": "de9810d305a6f77ce8cfcc2eca2a01fad0d998e9910e5c28c586e97c034f07b7",
+      "kind": "bars_1m",
+      "rows": 91557,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers YNDX"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/AFKS.parquet",
+      "sha256": "0d3611c9eb3ed68b5d1ae47053f404bad353ffc87944f0010e0c58b42b2114e4",
+      "kind": "bars_1m",
+      "rows": 261809,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers AFKS"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/AFLT.parquet",
+      "sha256": "7a79be96f9bddfbdf6ee4d4c964bd521a153aed4bd4040292949af91914723de",
+      "kind": "bars_1m",
+      "rows": 280431,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers AFLT"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/AKRN.parquet",
+      "sha256": "341ccfa7eb93cb4d72823e456ed880f7ae0e000112c08dc3edcf640d9c2cf14b",
+      "kind": "bars_1m",
+      "rows": 26470,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers AKRN"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/ALRS.parquet",
+      "sha256": "4d6127c9bda8459bb528f276d60685f8e442ff3d8666227c4df05bdf15e8b1bd",
+      "kind": "bars_1m",
+      "rows": 268215,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers ALRS"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/AMEZ.parquet",
+      "sha256": "13b51dce49f6b609d6456df546e7b5d1803595d9935f71672a30646ac74bc6dc",
+      "kind": "bars_1m",
+      "rows": 12118,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers AMEZ"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/ASTR.parquet",
+      "sha256": "b02575eeb2c6b828de4559eaf4819a787fb0120d373f626b99fd2ebb332d2f96",
+      "kind": "bars_1m",
+      "rows": 255759,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers ASTR"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/BANEP.parquet",
+      "sha256": "a0ae76d8534730909b174c9ec28da1faece56e41a065c1893d04ef7fd6f9eee1",
+      "kind": "bars_1m",
+      "rows": 177895,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers BANEP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/BELU.parquet",
+      "sha256": "1d1f80db17e8abebe78670dcc9b096a2d349f5ba7d7a8fdd96ad3f36286a8205",
+      "kind": "bars_1m",
+      "rows": 253264,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers BELU"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/BLNG.parquet",
+      "sha256": "b1b4a9c00b504a455c425340af1271392ca6101bcf93942002c5860d373b8e94",
+      "kind": "bars_1m",
+      "rows": 42147,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers BLNG"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/BSPB.parquet",
+      "sha256": "afb302a83cd6f3b17e6c8a7ac97e41965e686aba4a6c1aabfd65f7889c096b4f",
+      "kind": "bars_1m",
+      "rows": 231284,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers BSPB"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/CBOM.parquet",
+      "sha256": "7ff0800caa3e3a563ea9605dbcecd50816028bf16bb779765cd6729b7517b6c7",
+      "kind": "bars_1m",
+      "rows": 176686,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers CBOM"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/CHMF.parquet",
+      "sha256": "6b367a19547242606e39cef309c17b046d4c343f3ec9d9c3604513802b17e3fe",
+      "kind": "bars_1m",
+      "rows": 270926,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers CHMF"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/ENPG.parquet",
+      "sha256": "3dcd232c8383792bbdcb6816ff6fe58f792c79b0d9bf168f863a9ee5762bac39",
+      "kind": "bars_1m",
+      "rows": 221453,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers ENPG"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/EUTR.parquet",
+      "sha256": "c47ac8cf93308c080d9995d055d0ef11b9987211b8a6b4f4fc793dae33a7be15",
+      "kind": "bars_1m",
+      "rows": 241977,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers EUTR"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/FEES.parquet",
+      "sha256": "a4d9b9e740d5071a2b2e8c5b7af64a075a8814c586c0f5440cb2851a90ad9a40",
+      "kind": "bars_1m",
+      "rows": 219740,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers FEES"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/FESH.parquet",
+      "sha256": "5facede6dac01aa47abd1ca97d35302fa6ecbbf0f8bbbbf528d35dbad299bea7",
+      "kind": "bars_1m",
+      "rows": 183881,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers FESH"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/FIXP.parquet",
+      "sha256": "660b4df37241061d181fe850abe84ae19bca74cc899e510f7a253f8745018b54",
+      "kind": "bars_1m",
+      "rows": 56779,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers FIXP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/FLOT.parquet",
+      "sha256": "a8bca4aaddf8c6b97752c18722e6127ad97c5dbb42f5c9d2936d42cbdf41e25b",
+      "kind": "bars_1m",
+      "rows": 247705,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers FLOT"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/GAZP.parquet",
+      "sha256": "a55f2ad0674c4c4e6f8a35081fd19dbed9fb9bda4d2ae73394747010edef53a2",
+      "kind": "bars_1m",
+      "rows": 283320,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers GAZP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/GMKN.parquet",
+      "sha256": "270c1e772b68df8c173ebc7cac25acf52ff32d0ba72f184dc16414aaa7527387",
+      "kind": "bars_1m",
+      "rows": 276381,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers GMKN"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/GTRK.parquet",
+      "sha256": "c624a251a3fc967c796628bf810d4b0b24cedc116481ec669eb190a4df6e284d",
+      "kind": "bars_1m",
+      "rows": 134194,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers GTRK"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/HEAD.parquet",
+      "sha256": "8e9beea77b70bc5cc13fef7de238d70bf451b2e25959b88be637bb56738eaef3",
+      "kind": "bars_1m",
+      "rows": 250498,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers HEAD"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/HYDR.parquet",
+      "sha256": "a4a81eb5468ee9dc62daa4aac62d132b320dce7cdaeddd61ed7a9984905501f2",
+      "kind": "bars_1m",
+      "rows": 231926,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers HYDR"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/IRAO.parquet",
+      "sha256": "256ab06da4e8762468dbf4736f104d4eefcc68d2e8056d979e718d022325e6b7",
+      "kind": "bars_1m",
+      "rows": 279092,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers IRAO"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/IRKT.parquet",
+      "sha256": "ae9448d0c6f97710b37d871cf451281a38ac9888c78a0799fa05c1872fd0ce16",
+      "kind": "bars_1m",
+      "rows": 154821,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers IRKT"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/IVAT.parquet",
+      "sha256": "4a5c69230d06fe8aab8f3f82e15edb5562f7a26cb0be4cb0c8c29cc1d813ed37",
+      "kind": "bars_1m",
+      "rows": 204021,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers IVAT"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/KMAZ.parquet",
+      "sha256": "70fffa81d1a1a93217993d8f3f43ed1159c35c31f541bd85738e171c22f6c025",
+      "kind": "bars_1m",
+      "rows": 145774,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers KMAZ"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/LIFE.parquet",
+      "sha256": "ded8ddf53ac981da93c354409cf136d7705461d25afb3cbb6062f954e330ab7b",
+      "kind": "bars_1m",
+      "rows": 72032,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers LIFE"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/LKOH.parquet",
+      "sha256": "e6a830ba0218eef8e3e0e42f9b52f5c001ea49b5ed48dad391e0d420b131b65b",
+      "kind": "bars_1m",
+      "rows": 282085,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers LKOH"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/LNZL.parquet",
+      "sha256": "7e4899d1049da940b7c83d9f4b85e0377c2b117aab503606a8b6b6b8136103dd",
+      "kind": "bars_1m",
+      "rows": 38167,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers LNZL"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/LSNG.parquet",
+      "sha256": "74d81a739df648735cc4b7f769f507bc6fa5246e4e08c5ec6a9e2cb303dbe532",
+      "kind": "bars_1m",
+      "rows": 49961,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers LSNG"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/LSRG.parquet",
+      "sha256": "21ef034cb83c44e6b160299c8ec0c7f71107e2688412d812e294ec00731a68d4",
+      "kind": "bars_1m",
+      "rows": 149061,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers LSRG"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/MAGN.parquet",
+      "sha256": "82c3d45bde436b43922bc5762871b523523b1bb9c122c538e7e37616d331bce6",
+      "kind": "bars_1m",
+      "rows": 277178,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers MAGN"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/MGNT.parquet",
+      "sha256": "a616a291f197a88a28e6175f4ff562e3bbc1f9f367558e1e5f8206ca0549046d",
+      "kind": "bars_1m",
+      "rows": 263160,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers MGNT"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/MOEX.parquet",
+      "sha256": "ce06d622bc72c5b5c43158102627957c48b21794e0b4af163737f8f0387a138c",
+      "kind": "bars_1m",
+      "rows": 272897,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers MOEX"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/MSNG.parquet",
+      "sha256": "38d222bd6891b87dc7e7a43cb4cc86f4e5c6616d2569d08e1abc1c48176147be",
+      "kind": "bars_1m",
+      "rows": 146203,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers MSNG"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/MTLR.parquet",
+      "sha256": "98c00853be48db66f88bdeccebd35ca2f7fd6f9b3dce9f2efd60eeac2ca1e570",
+      "kind": "bars_1m",
+      "rows": 275002,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers MTLR"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/MTLRP.parquet",
+      "sha256": "9f1dc342ed097e8d12d2bf963e389d15032370563a978c9a2e287c42000962aa",
+      "kind": "bars_1m",
+      "rows": 194445,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers MTLRP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/MTSS.parquet",
+      "sha256": "0497db706735678639f15a63bf5babf0ad281a692b5d7275dd2a8b1898b6caad",
+      "kind": "bars_1m",
+      "rows": 258670,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers MTSS"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/MVID.parquet",
+      "sha256": "f0c5293e34cff2b92442f8f478dfad84d3b4ccdd546c3be3871750945f59c6e8",
+      "kind": "bars_1m",
+      "rows": 209549,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers MVID"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/NLMK.parquet",
+      "sha256": "dda4049b59594f29ea2c1a74b425b4090f78b3882df9b7e84b768fdf449b8e0b",
+      "kind": "bars_1m",
+      "rows": 267250,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers NLMK"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/NMTP.parquet",
+      "sha256": "f81c1a304a49a21cc61b7ea4332e067aa715e7cc3e8908f42cbf6f469668bc16",
+      "kind": "bars_1m",
+      "rows": 194447,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers NMTP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/NVTK.parquet",
+      "sha256": "bac8ee2d3eafa3a6e3b7461ec64b77d3216174b8fed63921fc0a7215ec2d0a42",
+      "kind": "bars_1m",
+      "rows": 277980,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers NVTK"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/OGKB.parquet",
+      "sha256": "b3491ef532e238e2de6008e973254cbf43935107d55ec86cb898968aa78ec91b",
+      "kind": "bars_1m",
+      "rows": 182260,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers OGKB"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/OZON.parquet",
+      "sha256": "72caec9001b7a064ac1749fc9dfa2994a161af40c0ef2375acd4f3a89e269483",
+      "kind": "bars_1m",
+      "rows": 157860,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers OZON"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/OZPH.parquet",
+      "sha256": "0ba73d3ef5484c9032e6b98369e106467c4beaaebfdeb83f220ee4ed71d632f9",
+      "kind": "bars_1m",
+      "rows": 233645,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers OZPH"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/PHOR.parquet",
+      "sha256": "2aa61cc71a12c5c9b386246ac38ef2c135847c968ce3c491f656ce5916755db8",
+      "kind": "bars_1m",
+      "rows": 238819,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers PHOR"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/PIKK.parquet",
+      "sha256": "ad20cacb2e72a1cf12dbb0ecea37af4bed8fd54a3201131d78de362077f212f0",
+      "kind": "bars_1m",
+      "rows": 271698,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers PIKK"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/PLZL.parquet",
+      "sha256": "8130c66e4b24b88feca6b6cdb792eef3b8e27ce3672c52b85f2dbd1cc4d1e3a0",
+      "kind": "bars_1m",
+      "rows": 271801,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers PLZL"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/POSI.parquet",
+      "sha256": "4477a736533f7e6c100c565fa511a37cbc620683829a53c7b90013b53917aa06",
+      "kind": "bars_1m",
+      "rows": 247081,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers POSI"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/QIWI.parquet",
+      "sha256": "c9f54ec0c788b27972e7f74a197823856061b0a5cb8cfcacbd097e6f6b961327",
+      "kind": "bars_1m",
+      "rows": 69277,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers QIWI"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/RAGR.parquet",
+      "sha256": "1959aa7ecb04ea115f817e7681aaaad8544aa71d79ca6bc1a943a3f4619cb692",
+      "kind": "bars_1m",
+      "rows": 219629,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers RAGR"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/RASP.parquet",
+      "sha256": "6559c1c970edf523927ad134a524ce9986b5d7f5e4d0df5b67be644bc20d6694",
+      "kind": "bars_1m",
+      "rows": 132019,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers RASP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/RNFT.parquet",
+      "sha256": "321b38cd1bfe6e9a88ff69850f54c8d66e2c151bd0d8ea0f0f4b888ca40da7f6",
+      "kind": "bars_1m",
+      "rows": 252955,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers RNFT"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/ROLO.parquet",
+      "sha256": "663b23f9032a6756ba0d27929ca2dfc4875b40b2758b49dd4553e0bfc10485fc",
+      "kind": "bars_1m",
+      "rows": 86561,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers ROLO"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/ROSN.parquet",
+      "sha256": "902fdb11c132c5b25aafcd8fddd239f0670531a7d232b78a2508909d5c078ed9",
+      "kind": "bars_1m",
+      "rows": 282958,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers ROSN"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/RTKM.parquet",
+      "sha256": "00d587787de124b5be46390d02f9db20e50341c8bad9a6dc83a53c5bb25c54eb",
+      "kind": "bars_1m",
+      "rows": 253409,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers RTKM"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/RUAL.parquet",
+      "sha256": "0e85108f9940db0c2b23044f636ec11e160d763cffa3b9008cc0b97421aee5ed",
+      "kind": "bars_1m",
+      "rows": 265295,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers RUAL"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/SBER.parquet",
+      "sha256": "9698c2b1d51e69bda7ab592a0ea3300acaeeede0e5d8f583a48be0b11a4f42d8",
+      "kind": "bars_1m",
+      "rows": 283340,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SBER"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/SBERP.parquet",
+      "sha256": "44fcf3be7875d5cb4916ee9b441658c900d40b64ad9e026baa22e5cded91ba1c",
+      "kind": "bars_1m",
+      "rows": 270746,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SBERP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/SELG.parquet",
+      "sha256": "770e4ab1db5a1357e605c2d4d9c2951c7a8c3331a979c032bd3b001bf6cfcba7",
+      "kind": "bars_1m",
+      "rows": 213075,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SELG"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/SFIN.parquet",
+      "sha256": "f5298f5ebd883679c77995cabefb025c975480fe83604c1a517672e45e1c0174",
+      "kind": "bars_1m",
+      "rows": 216200,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SFIN"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/SGZH.parquet",
+      "sha256": "4c6a7bc93b5dde4c00d797d8fe002620f68a48c634dec300e8f556c052f41289",
+      "kind": "bars_1m",
+      "rows": 254614,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SGZH"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/SIBN.parquet",
+      "sha256": "7128e98106b1ce54390e07136618e539960b477ce21b0b4adab488e511bc4788",
+      "kind": "bars_1m",
+      "rows": 256559,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SIBN"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/SMLT.parquet",
+      "sha256": "0f1c8c833854fa0c675551df19d3144db1923f524996e2f323d132c1145e2cec",
+      "kind": "bars_1m",
+      "rows": 270605,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SMLT"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/SNGS.parquet",
+      "sha256": "22efebea2ad539bfd9ebe408146409a35f70f15d5608d72004324961aca644ea",
+      "kind": "bars_1m",
+      "rows": 240205,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SNGS"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/SNGSP.parquet",
+      "sha256": "38e9805480670ebea01bbebfaaa368c4de2dcf0456381172b029a877588f753e",
+      "kind": "bars_1m",
+      "rows": 278733,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SNGSP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/SOFL.parquet",
+      "sha256": "4a677668655dc3f3daead5f688890346055be68a5467b05c61e1c508ebcd72ba",
+      "kind": "bars_1m",
+      "rows": 192883,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SOFL"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/SPBE.parquet",
+      "sha256": "fe02923b6836ac4a3c00a576e200fd833a67fb00c40d5dea6102b96fed9a60ab",
+      "kind": "bars_1m",
+      "rows": 267101,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SPBE"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/SVAV.parquet",
+      "sha256": "9ea632dea21b35030467085f50aae335c1079287a6772cc2e0a5eff247f26a2c",
+      "kind": "bars_1m",
+      "rows": 181869,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SVAV"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/SVCB.parquet",
+      "sha256": "f83a33f19773acf02c4abf9df951e30e3dd145ed96fd4f54b8ce330b44f97d40",
+      "kind": "bars_1m",
+      "rows": 251875,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers SVCB"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/T.parquet",
+      "sha256": "6b1528f75c1122f3a14c5077d6de6a32f1848e70ab039a9c7b6ee17c2aa30591",
+      "kind": "bars_1m",
+      "rows": 280156,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers T"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/TATN.parquet",
+      "sha256": "2939501a7fed1ba18d7d029aa62c0e3f360c8bfb065e5ef71a5cc3ae504d8d80",
+      "kind": "bars_1m",
+      "rows": 276822,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers TATN"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/TATNP.parquet",
+      "sha256": "4d084fa20a20794ddf178080b94f8095d895322717134333f54a33ddb6f584ea",
+      "kind": "bars_1m",
+      "rows": 269547,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers TATNP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/TGKA.parquet",
+      "sha256": "f08dec21d9862013274901a087b4ec1737c0e30d1d91c6b5435b6fa397432d45",
+      "kind": "bars_1m",
+      "rows": 141446,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers TGKA"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/TRMK.parquet",
+      "sha256": "bfe26541d4988c22687a747accdc08e5c677a715cae91dcf062c513342538942",
+      "kind": "bars_1m",
+      "rows": 176491,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers TRMK"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/TRNFP.parquet",
+      "sha256": "b29a67b088c1c466ffc1687786caa645b6977da37d503c5dcd48ada991edac20",
+      "kind": "bars_1m",
+      "rows": 273320,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers TRNFP"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/UGLD.parquet",
+      "sha256": "49d02ecba7e5342bde137d0117558a6e03eb467699dc191b4f93b0f5d86c27a9",
+      "kind": "bars_1m",
+      "rows": 259636,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers UGLD"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/UNAC.parquet",
+      "sha256": "74e55f943ff8ec72f68b1b805afadb3ac003e08dbc18a8f8752bfd1b6e44ad79",
+      "kind": "bars_1m",
+      "rows": 154292,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers UNAC"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/UPRO.parquet",
+      "sha256": "d4e9adbd085ae3983fc2f11e54711cd98233e52f2b18a965b7a5463763135edb",
+      "kind": "bars_1m",
+      "rows": 225620,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers UPRO"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/UWGN.parquet",
+      "sha256": "3be7e9ed83f70ea673c658b976340bd014cb542c677aee3848f536281ff219fb",
+      "kind": "bars_1m",
+      "rows": 234754,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers UWGN"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/VKCO.parquet",
+      "sha256": "3460a1f82adc4ca32079636e16131d74d533aff3ba1fc2feab1c13dc53470731",
+      "kind": "bars_1m",
+      "rows": 271127,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers VKCO"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/VTBR.parquet",
+      "sha256": "6451f793a86979a688f0af5b949c703fec399a2907dc256f4a03e5410731b84b",
+      "kind": "bars_1m",
+      "rows": 283090,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers VTBR"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/WUSH.parquet",
+      "sha256": "cf9230e3fe1ade9647f26a46ee16d50bd9c6a196238e26fc18265f01acbfc9ca",
+      "kind": "bars_1m",
+      "rows": 256039,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers WUSH"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/X5.parquet",
+      "sha256": "94df552dfa8709c097a20cf00a5fa3d4c6397b6b2c2c330fb81b7bfa0c056242",
+      "kind": "bars_1m",
+      "rows": 276365,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers X5"
+      ]
+    },
+    {
+      "path": "data/processed/bars_1m/2025/YDEX.parquet",
+      "sha256": "7ff8b0e837509b7ed64bc6f0de46513b00bd703f27cba352d6df64f1a0c5eab6",
+      "kind": "bars_1m",
+      "rows": 276840,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA> --tickers YDEX"
+      ]
+    },
+    {
+      "path": "data/processed/algopack/futoi_public/2025-09-15-Si.parquet",
+      "sha256": "b16dfc9a674198f695fa091fa86fb2548115af3b04507e5d3f40d7af2edbea8f",
+      "kind": "algopack",
+      "rows": 350,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_algopack.py --date 2025-09-15 --future Si --public-futoi --ca-file <MOEX_CA>"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,464 @@
+[
+  {
+    "secid": "MXZ3",
+    "last_trade_date": "2023-12-21",
+    "expiry_date": "2023-12-21",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-indices/mxu8"
+  },
+  {
+    "secid": "MXH4",
+    "last_trade_date": "2024-03-21",
+    "expiry_date": "2024-03-21",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-indices/mxu8"
+  },
+  {
+    "secid": "MXM4",
+    "last_trade_date": "2024-06-20",
+    "expiry_date": "2024-06-20",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-indices/mxu8"
+  },
+  {
+    "secid": "MXU4",
+    "last_trade_date": "2024-09-19",
+    "expiry_date": "2024-09-19",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-indices/mxu8"
+  },
+  {
+    "secid": "MXZ4",
+    "last_trade_date": "2024-12-19",
+    "expiry_date": "2024-12-19",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-indices/mxu8"
+  },
+  {
+    "secid": "MXH5",
+    "last_trade_date": "2025-03-20",
+    "expiry_date": "2025-03-20",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-indices/mxu8"
+  },
+  {
+    "secid": "MXM5",
+    "last_trade_date": "2025-06-19",
+    "expiry_date": "2025-06-19",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-indices/mxu8"
+  },
+  {
+    "secid": "MXU5",
+    "last_trade_date": "2025-09-18",
+    "expiry_date": "2025-09-18",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-indices/mxu8"
+  },
+  {
+    "secid": "MXZ5",
+    "last_trade_date": "2025-12-18",
+    "expiry_date": "2025-12-18",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-indices/mxu8"
+  },
+  {
+    "secid": "SiZ3",
+    "last_trade_date": "2023-12-21",
+    "expiry_date": "2023-12-21",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-currency/siz6"
+  },
+  {
+    "secid": "SiH4",
+    "last_trade_date": "2024-03-21",
+    "expiry_date": "2024-03-21",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-currency/siz6"
+  },
+  {
+    "secid": "SiM4",
+    "last_trade_date": "2024-06-20",
+    "expiry_date": "2024-06-20",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-currency/siz6"
+  },
+  {
+    "secid": "SiU4",
+    "last_trade_date": "2024-09-19",
+    "expiry_date": "2024-09-19",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-currency/siz6"
+  },
+  {
+    "secid": "SiZ4",
+    "last_trade_date": "2024-12-19",
+    "expiry_date": "2024-12-19",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-currency/siz6"
+  },
+  {
+    "secid": "SiH5",
+    "last_trade_date": "2025-03-20",
+    "expiry_date": "2025-03-20",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-currency/siz6"
+  },
+  {
+    "secid": "SiM5",
+    "last_trade_date": "2025-06-19",
+    "expiry_date": "2025-06-19",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-currency/siz6"
+  },
+  {
+    "secid": "SiU5",
+    "last_trade_date": "2025-09-18",
+    "expiry_date": "2025-09-18",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-currency/siz6"
+  },
+  {
+    "secid": "SiZ5",
+    "last_trade_date": "2025-12-18",
+    "expiry_date": "2025-12-18",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-currency/siz6"
+  },
+  {
+    "secid": "SRZ3",
+    "last_trade_date": "2023-12-21",
+    "expiry_date": "2023-12-22",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-shares/sru7"
+  },
+  {
+    "secid": "SRH4",
+    "last_trade_date": "2024-03-21",
+    "expiry_date": "2024-03-22",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-shares/sru7"
+  },
+  {
+    "secid": "SRM4",
+    "last_trade_date": "2024-06-20",
+    "expiry_date": "2024-06-21",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-shares/sru7"
+  },
+  {
+    "secid": "SRU4",
+    "last_trade_date": "2024-09-19",
+    "expiry_date": "2024-09-20",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-shares/sru7"
+  },
+  {
+    "secid": "SRZ4",
+    "last_trade_date": "2024-12-19",
+    "expiry_date": "2024-12-20",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-shares/sru7"
+  },
+  {
+    "secid": "SRH5",
+    "last_trade_date": "2025-03-20",
+    "expiry_date": "2025-03-21",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-shares/sru7"
+  },
+  {
+    "secid": "SRM5",
+    "last_trade_date": "2025-06-19",
+    "expiry_date": "2025-06-20",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-shares/sru7"
+  },
+  {
+    "secid": "SRU5",
+    "last_trade_date": "2025-09-18",
+    "expiry_date": "2025-09-19",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-shares/sru7"
+  },
+  {
+    "secid": "SRZ5",
+    "last_trade_date": "2025-12-18",
+    "expiry_date": "2025-12-19",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-shares/sru7"
+  },
+  {
+    "secid": "SOZ3",
+    "last_trade_date": "2023-12-21",
+    "expiry_date": "2023-12-22",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-currency/siz6"
+  },
+  {
+    "secid": "SOH4",
+    "last_trade_date": "2024-03-21",
+    "expiry_date": "2024-03-22",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-currency/siz6"
+  },
+  {
+    "secid": "SOM4",
+    "last_trade_date": "2024-06-20",
+    "expiry_date": "2024-06-21",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-currency/siz6"
+  },
+  {
+    "secid": "SOU4",
+    "last_trade_date": "2024-09-19",
+    "expiry_date": "2024-09-20",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-currency/siz6"
+  },
+  {
+    "secid": "SOZ4",
+    "last_trade_date": "2024-12-19",
+    "expiry_date": "2024-12-20",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-currency/siz6"
+  },
+  {
+    "secid": "SOH5",
+    "last_trade_date": "2025-03-20",
+    "expiry_date": "2025-03-21",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-currency/siz6"
+  },
+  {
+    "secid": "SOM5",
+    "last_trade_date": "2025-06-19",
+    "expiry_date": "2025-06-20",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-currency/siz6"
+  },
+  {
+    "secid": "SOU5",
+    "last_trade_date": "2025-09-18",
+    "expiry_date": "2025-09-19",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-currency/siz6"
+  },
+  {
+    "secid": "SOZ5",
+    "last_trade_date": "2025-12-18",
+    "expiry_date": "2025-12-19",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-currency/siz6"
+  },
+  {
+    "secid": "GZZ3",
+    "last_trade_date": "2023-12-21",
+    "expiry_date": "2023-12-22",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-shares/gzz6"
+  },
+  {
+    "secid": "GZH4",
+    "last_trade_date": "2024-03-21",
+    "expiry_date": "2024-03-22",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-shares/gzz6"
+  },
+  {
+    "secid": "GZM4",
+    "last_trade_date": "2024-06-20",
+    "expiry_date": "2024-06-21",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-shares/gzz6"
+  },
+  {
+    "secid": "GZU4",
+    "last_trade_date": "2024-09-19",
+    "expiry_date": "2024-09-20",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-shares/gzz6"
+  },
+  {
+    "secid": "GZZ4",
+    "last_trade_date": "2024-12-19",
+    "expiry_date": "2024-12-20",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-shares/gzz6"
+  },
+  {
+    "secid": "GZH5",
+    "last_trade_date": "2025-03-20",
+    "expiry_date": "2025-03-21",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-shares/gzz6"
+  },
+  {
+    "secid": "GZM5",
+    "last_trade_date": "2025-06-19",
+    "expiry_date": "2025-06-20",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-shares/gzz6"
+  },
+  {
+    "secid": "GZU5",
+    "last_trade_date": "2025-09-18",
+    "expiry_date": "2025-09-19",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-shares/gzz6"
+  },
+  {
+    "secid": "GZZ5",
+    "last_trade_date": "2025-12-18",
+    "expiry_date": "2025-12-19",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-shares/gzz6"
+  },
+  {
+    "secid": "LKZ3",
+    "last_trade_date": "2023-12-21",
+    "expiry_date": "2023-12-22",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-shares/lkz6"
+  },
+  {
+    "secid": "LKH4",
+    "last_trade_date": "2024-03-21",
+    "expiry_date": "2024-03-22",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-shares/lkz6"
+  },
+  {
+    "secid": "LKM4",
+    "last_trade_date": "2024-06-20",
+    "expiry_date": "2024-06-21",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-shares/lkz6"
+  },
+  {
+    "secid": "LKU4",
+    "last_trade_date": "2024-09-19",
+    "expiry_date": "2024-09-20",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-shares/lkz6"
+  },
+  {
+    "secid": "LKZ4",
+    "last_trade_date": "2024-12-19",
+    "expiry_date": "2024-12-20",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-shares/lkz6"
+  },
+  {
+    "secid": "LKH5",
+    "last_trade_date": "2025-03-20",
+    "expiry_date": "2025-03-21",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-shares/lkz6"
+  },
+  {
+    "secid": "LKM5",
+    "last_trade_date": "2025-06-19",
+    "expiry_date": "2025-06-20",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-shares/lkz6"
+  },
+  {
+    "secid": "LKU5",
+    "last_trade_date": "2025-09-18",
+    "expiry_date": "2025-09-19",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-shares/lkz6"
+  },
+  {
+    "secid": "LKZ5",
+    "last_trade_date": "2025-12-18",
+    "expiry_date": "2025-12-19",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-shares/lkz6"
+  },
+  {
+    "secid": "RNZ3",
+    "last_trade_date": "2023-12-21",
+    "expiry_date": "2023-12-22",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-shares/rnu7"
+  },
+  {
+    "secid": "RNH4",
+    "last_trade_date": "2024-03-21",
+    "expiry_date": "2024-03-22",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-shares/rnu7"
+  },
+  {
+    "secid": "RNM4",
+    "last_trade_date": "2024-06-20",
+    "expiry_date": "2024-06-21",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-shares/rnu7"
+  },
+  {
+    "secid": "RNU4",
+    "last_trade_date": "2024-09-19",
+    "expiry_date": "2024-09-20",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-shares/rnu7"
+  },
+  {
+    "secid": "RNZ4",
+    "last_trade_date": "2024-12-19",
+    "expiry_date": "2024-12-20",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-shares/rnu7"
+  },
+  {
+    "secid": "RNH5",
+    "last_trade_date": "2025-03-20",
+    "expiry_date": "2025-03-21",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-shares/rnu7"
+  },
+  {
+    "secid": "RNM5",
+    "last_trade_date": "2025-06-19",
+    "expiry_date": "2025-06-20",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-shares/rnu7"
+  },
+  {
+    "secid": "RNU5",
+    "last_trade_date": "2025-09-18",
+    "expiry_date": "2025-09-19",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-shares/rnu7"
+  },
+  {
+    "secid": "RNZ5",
+    "last_trade_date": "2025-12-18",
+    "expiry_date": "2025-12-19",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-shares/rnu7"
+  },
+  {
+    "secid": "BRF4",
+    "last_trade_date": "2023-12-29",
+    "expiry_date": "2023-12-29",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-commodity/brn7"
+  },
+  {
+    "secid": "BRF5",
+    "last_trade_date": "2025-01-03",
+    "expiry_date": "2025-01-03",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-commodity/brn7"
+  },
+  {
+    "secid": "BRV4",
+    "last_trade_date": "2024-10-01",
+    "expiry_date": "2024-10-01",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-commodity/brn7"
+  },
+  {
+    "secid": "BRV5",
+    "last_trade_date": "2025-10-01",
+    "expiry_date": "2025-10-01",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-commodity/brn7"
+  },
+  {
+    "secid": "BRX4",
+    "last_trade_date": "2024-11-01",
+    "expiry_date": "2024-11-01",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-commodity/brn7"
+  },
+  {
+    "secid": "BRX5",
+    "last_trade_date": "2025-11-03",
+    "expiry_date": "2025-11-03",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-commodity/brn7"
+  },
+  {
+    "secid": "BRZ4",
+    "last_trade_date": "2024-12-02",
+    "expiry_date": "2024-12-02",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-commodity/brn7"
+  },
+  {
+    "secid": "BRZ5",
+    "last_trade_date": "2025-12-01",
+    "expiry_date": "2025-12-01",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-commodity/brn7"
+  },
+  {
+    "secid": "BRG4",
+    "last_trade_date": "2024-02-01",
+    "expiry_date": "2024-02-01",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-commodity/brn7"
+  },
+  {
+    "secid": "BRG5",
+    "last_trade_date": "2025-02-03",
+    "expiry_date": "2025-02-03",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-commodity/brn7"
+  },
+  {
+    "secid": "BRH4",
+    "last_trade_date": "2024-03-01",
+    "expiry_date": "2024-03-01",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-commodity/brn7"
+  },
+  {
+    "secid": "BRH5",
+    "last_trade_date": "2025-03-03",
+    "expiry_date": "2025-03-03",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-commodity/brn7"
+  },
+  {
+    "secid": "BRJ4",
+    "last_trade_date": "2024-04-01",
+    "expiry_date": "2024-04-01",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-commodity/brn7"
+  },
+  {
+    "secid": "BRJ5",
+    "last_trade_date": "2025-04-01",
+    "expiry_date": "2025-04-01",
+    "source": "https://www.moex.com/ru/derivatives/futures-on-commodity/brn7"
+  }
+]
