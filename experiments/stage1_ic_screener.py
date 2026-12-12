@@ -12,6 +12,8 @@ import numpy as np
 import polars as pl
 
 from trading_model.stage1 import (
+    EVAL_END,
+    EVAL_START,
     HORIZONS,
     agm_coverage,
     coefficients,
@@ -25,6 +27,7 @@ from trading_model.stage1 import (
 
 ROOT = Path(__file__).resolve().parents[1]
 TABLES = ROOT / "data" / "processed"
+WARMUP_START = "2022-03-28"
 SPECS = {"H-001": 10, "H-002": 5, "H-004": 10, "H-005": None, "H-009": 5}
 
 
@@ -37,7 +40,7 @@ def write_json(path, payload):
 def load_panel(table, date_column="tradedate"):
     frame = pl.read_parquet(TABLES / f"{table}.parquet")
     dates = frame[date_column].cast(pl.String)
-    if dates.null_count() or (dates < "2021-01-01").any() or (dates > "2025-12-31").any():
+    if dates.null_count() or (dates < "2021-01-01").any() or (dates > EVAL_END).any():
         raise ValueError(f"{table} contains missing or out-of-range dates")
     if "asof" in frame.columns and frame.filter(
         pl.col("asof").is_null() | (pl.col("asof") >= pl.col(date_column))
@@ -53,12 +56,14 @@ def matrix(frame, dates, tickers, value):
                          else pl.lit(None, dtype=pl.Float64).alias(t) for t in tickers]).to_numpy()
 
 
-def price_inputs(allow_partial=False):
+def price_inputs(allow_partial=False, *, warmup_start=WARMUP_START):
+    if not WARMUP_START <= warmup_start <= EVAL_START:
+        raise ValueError(f"warmup_start must be between {WARMUP_START} and {EVAL_START}")
     universe = load_panel("universe_pit", "effective_date")
     stocks = load_panel("stocks_daily")
     indexes = load_panel("indices_daily")
     dates = np.array(indexes.filter(
-        (pl.col("secid") == "IMOEX") & (pl.col("tradedate") >= "2022-06-01")
+        (pl.col("secid") == "IMOEX") & (pl.col("tradedate") >= warmup_start)
     )["tradedate"].sort().to_list())
     tickers = sorted(universe["secid"].unique().to_list())
     price_basis = "unadjusted"
@@ -87,6 +92,7 @@ def price_inputs(allow_partial=False):
     for row in universe.iter_rows(named=True):
         membership[dates.astype("U7") == row["effective_date"][:7], ticker_idx[row["secid"]]] = True
         snapshots[row["asof"]] = row["effective_date"][:7]
+    membership[dates < EVAL_START] = False
     return dates, close, opn, turnover, market, market_open, rgbi, membership, tickers, snapshots, price_basis
 
 
@@ -115,14 +121,16 @@ def momentum(stocks, market, dates, tickers, snapshots, window=20):
     return score
 
 
-def evaluate(agm, allow_partial=False):
+def evaluate(agm, allow_partial=False, *, warmup_start=WARMUP_START):
     outcome = {hyp: {"status": "blocked_missing_data"} for hyp in SPECS}
     outcome["H-005"] = {"status": "insufficient_event_coverage" if not agm["passes"]
                         else "blocked_event_estimator_unavailable", "coverage": agm}
     if not all((TABLES / f"{table}.parquet").is_file()
                for table in ("universe_pit", "stocks_daily", "indices_daily")):
         return outcome
-    dates, close, opening, turnover, market, market_open, rgbi, members, names, snaps, price_basis = price_inputs(allow_partial)
+    dates, close, opening, turnover, market, market_open, rgbi, members, names, snaps, price_basis = (
+        price_inputs(allow_partial, warmup_start=warmup_start)
+    )
     ret, mr, rg = returns(close), returns(market), returns(rgbi)
     beta = coefficients(ret, mr)
     sigma = trailing(ret, 60, np.std)
@@ -163,6 +171,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--coverage-only", action="store_true")
     parser.add_argument("--allow-partial-adjustment", action="store_true")
+    parser.add_argument("--warmup-start", default=WARMUP_START)
     args = parser.parse_args()
     clock = perf_counter()
     evidence_path = ROOT / "configs" / "verified_dividend_disclosures.json"
@@ -173,7 +182,7 @@ def main():
     if args.coverage_only:
         return
     with np.errstate(divide="ignore", invalid="ignore"):
-        result = evaluate(coverage, args.allow_partial_adjustment)
+        result = evaluate(coverage, args.allow_partial_adjustment, warmup_start=args.warmup_start)
     artifacts = ROOT / "artifacts"
     artifacts.mkdir(exist_ok=True)
     inputs = {table: hashlib.sha256(path.read_bytes()).hexdigest()
@@ -190,7 +199,10 @@ def main():
         if path.is_file():
             inputs[label] = hashlib.sha256(path.read_bytes()).hexdigest()
     run_id = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
-    report = {"run_id": run_id, "inputs": inputs, "results": result, "seconds": perf_counter() - clock}
+    report = {
+        "run_id": run_id, "warmup_start": args.warmup_start,
+        "inputs": inputs, "results": result, "seconds": perf_counter() - clock,
+    }
     report_path = artifacts / "runs" / run_id / "report.json"
     report_path.parent.mkdir(parents=True)
     write_json(report_path, report)

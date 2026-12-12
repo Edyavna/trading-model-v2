@@ -4,6 +4,8 @@ from collections import Counter
 import numpy as np
 from scipy.stats import rankdata
 
+EVAL_START = "2022-06-01"
+EVAL_END = "2025-12-31"
 HORIZONS = (1, 3, 5, 10, 20)
 YEARS = ("2022", "2023", "2024", "2025")
 
@@ -55,13 +57,18 @@ def residual(y, market, other=None):
 
 def forward_target(close, opening, market_close, market_open, beta, sigma, dates, n):
     """Signal at close t; enter at t+1 open; exit at t+n close within Dev."""
+    if n < 1:
+        raise ValueError("horizon must be at least one session")
     out = np.full(close.shape, np.nan)
-    valid = (dates[:-n] >= "2022-06-01") & (dates[n:] <= "2025-12-31")
+    if n >= len(dates):
+        return out
+    valid = (dates[:-n] >= EVAL_START) & (dates[n:] <= EVAL_END)
     market_return = market_close[n:] / market_open[1:len(dates) - n + 1] - 1
     stock_return = close[n:] / opening[1:len(dates) - n + 1] - 1
     uninterrupted = np.lib.stride_tricks.sliding_window_view(np.isfinite(close), n + 1, axis=0).all(-1)
-    y = (stock_return - beta[:-n] * market_return) / np.where(sigma[:-n] > 0, sigma[:-n], np.nan)
-    out[:-n] = np.where(valid[:, None] & uninterrupted, np.clip(y, -3, 3), np.nan)
+    horizon_sigma = np.where(sigma[:-n] > 0, sigma[:-n] * np.sqrt(n), np.nan)
+    y = (stock_return - beta[:-n] * market_return) / horizon_sigma
+    out[:-n] = np.where(valid[:, None] & uninterrupted, np.clip(y, -3.0, 3.0), np.nan)
     return out
 
 
@@ -133,7 +140,7 @@ def summarize(scores, targets, dates, masks, control=None, min_days=20):
 def agm_coverage(events):
     independent = {(e["entity_id"], e["record_date"]) for e in events
                    if e.get("meeting_kind", "annual") == "annual"
-                   and "2022-06-01" <= e["record_date"] <= "2025-12-31"
+                   and EVAL_START <= e["record_date"] <= EVAL_END
                    and e.get("published_date") and e.get("agm_approved_date")
                    and e["agm_approved_date"] <= e["published_date"] < e["record_date"]}
     counts = Counter(day[:4] for _, day in independent)

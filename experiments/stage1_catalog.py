@@ -9,6 +9,7 @@ from stage1_ic_screener import ROOT, TABLES, load_panel, matrix, momentum, price
 
 from trading_model.experiment import manifest_hash
 from trading_model.stage1 import (
+    EVAL_START,
     HORIZONS,
     YEARS,
     coefficients,
@@ -114,6 +115,7 @@ def macro_pair(days, oil, rgbi):
         x, y = features[stop-60:stop], target[stop-60:stop]
         if np.isfinite(x).all() and np.isfinite(y).all() and np.isfinite(features[i]).all():
             forecast[i] = features[i] @ np.linalg.lstsq(x, y, rcond=None)[0]
+    forecast[days < EVAL_START] = np.nan
     eligible = np.isfinite(forecast) & np.isfinite(target) & np.isfinite(past)
     pooled = rank_day(forecast, target, past, min_names=20)
     monthly = [r[0] for month in np.unique(days.astype("U7"))
