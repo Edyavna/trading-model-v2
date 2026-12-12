@@ -1,0 +1,192 @@
+[
+  {
+    "run_id": "20261210T155758848446Z",
+    "results": {
+      "H-001": {
+        "status": "diagnostic_unadjusted_prices",
+        "evaluated": true
+      },
+      "H-002": {
+        "status": "insufficient_coverage",
+        "evaluated": true
+      },
+      "H-004": {
+        "status": "diagnostic_unadjusted_prices",
+        "evaluated": true
+      },
+      "H-005": {
+        "status": "insufficient_event_coverage",
+        "evaluated": false
+      },
+      "H-009": {
+        "status": "diagnostic_unadjusted_prices",
+        "evaluated": true
+      }
+    }
+  },
+  {
+    "run_id": "20261210T161526931097Z",
+    "results": {
+      "H-001": {
+        "status": "diagnostic_partial_adjustment",
+        "evaluated": true
+      },
+      "H-002": {
+        "status": "insufficient_coverage",
+        "evaluated": true
+      },
+      "H-004": {
+        "status": "diagnostic_partial_adjustment",
+        "evaluated": true
+      },
+      "H-005": {
+        "status": "insufficient_event_coverage",
+        "evaluated": false
+      },
+      "H-009": {
+        "status": "diagnostic_partial_adjustment",
+        "evaluated": true
+      }
+    }
+  },
+  {
+    "run_id": "20261210T161731011548Z",
+    "results": {
+      "H-001": {
+        "status": "diagnostic_partial_adjustment",
+        "evaluated": true
+      },
+      "H-002": {
+        "status": "insufficient_coverage",
+        "evaluated": true
+      },
+      "H-004": {
+        "status": "diagnostic_partial_adjustment",
+        "evaluated": true
+      },
+      "H-005": {
+        "status": "insufficient_event_coverage",
+        "evaluated": false
+      },
+      "H-009": {
+        "status": "diagnostic_partial_adjustment",
+        "evaluated": true
+      }
+    }
+  },
+  {
+    "run_id": "20261210T215027835564Z",
+    "results": {
+      "H-010": {
+        "status": "diagnostic_partial_adjustment",
+        "evaluated": true
+      }
+    }
+  },
+  {
+    "run_id": "20261210T222025215775Z",
+    "results": {
+      "H-011": {
+        "status": "diagnostic_partial_adjustment",
+        "evaluated": true
+      },
+      "H-012": {
+        "status": "diagnostic_partial_adjustment",
+        "evaluated": true
+      },
+      "H-013": {
+        "status": "diagnostic_partial_adjustment",
+        "evaluated": true
+      },
+      "H-014": {
+        "status": "diagnostic_partial_adjustment",
+        "evaluated": true
+      },
+      "H-015": {
+        "status": "diagnostic_partial_adjustment",
+        "evaluated": true
+      },
+      "H-016": {
+        "status": "diagnostic_time_series",
+        "evaluated": true
+      },
+      "H-017": {
+        "status": "diagnostic_partial_adjustment",
+        "evaluated": true
+      }
+    }
+  },
+  {
+    "run_id": "20261210T222130704035Z",
+    "results": {
+      "H-015": {
+        "status": "diagnostic_partial_adjustment",
+        "evaluated": true
+      },
+      "H-016": {
+        "status": "diagnostic_time_series",
+        "evaluated": true
+      },
+      "H-017": {
+        "status": "diagnostic_partial_adjustment",
+        "evaluated": true
+      }
+    }
+  },
+  {
+    "run_id": "20261210T222243472713Z",
+    "results": {
+      "H-018": {
+        "status": "diagnostic_retrospective_control",
+        "evaluated": true
+      },
+      "H-019": {
+        "status": "diagnostic_retrospective_control",
+        "evaluated": true
+      }
+    }
+  },
+  {
+    "run_id": "20261211T081235518978Z",
+    "results": {
+      "H-020": {
+        "status": "diagnostic_one_year",
+        "evaluated": true
+      }
+    }
+  },
+  {
+    "run_id": "20261211T184550546061Z",
+    "results": {
+      "H-021": {
+        "status": "diagnostic_one_year",
+        "evaluated": true
+      }
+    }
+  },
+  {
+    "run_id": "20261212T063444716528Z",
+    "results": {
+      "H-001": {
+        "status": "diagnostic_partial_adjustment",
+        "evaluated": true
+      },
+      "H-002": {
+        "status": "insufficient_coverage",
+        "evaluated": true
+      },
+      "H-004": {
+        "status": "diagnostic_partial_adjustment",
+        "evaluated": true
+      },
+      "H-005": {
+        "status": "insufficient_event_coverage",
+        "evaluated": false
+      },
+      "H-009": {
+        "status": "diagnostic_partial_adjustment",
+        "evaluated": true
+      }
+    }
+  }
+]

@@ -15,6 +15,9 @@ END = "<!-- registry:end -->"
 def snapshot(root):
     artifacts = root / "artifacts"
     reports = {}
+    evidence_path = root / "experiments" / "trial-evidence.json"
+    evidence = json.loads(evidence_path.read_text(encoding="utf-8")) if evidence_path.is_file() else []
+    archived = {entry["run_id"]: entry for entry in evidence}
     paths = sorted(artifacts.glob("stage1-*.json")) + sorted(artifacts.glob("runs/*/report.json"))
     for path in paths:
         report = json.loads(path.read_text(encoding="utf-8"))
@@ -24,6 +27,14 @@ def snapshot(root):
         if run_id in reports and reports[run_id] != report:
             raise ValueError(f"Conflicting reports for {run_id}")
         reports[run_id] = report
+        if run_id in archived:
+            results = {
+                hypothesis: {"status": item["status"], "evaluated": item.get("evaluated", "horizons" in item)}
+                for hypothesis, item in report["results"].items()
+            }
+            if results != archived[run_id]["results"]:
+                raise ValueError(f"Trial evidence differs from local report: {run_id}")
+    reports = archived | reports
     rows = []
     count = 0
     for run_id, report in sorted(reports.items()):
