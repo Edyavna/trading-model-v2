@@ -2,7 +2,7 @@
 import hashlib
 import json
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -11,7 +11,13 @@ import polars as pl
 from threadpoolctl import threadpool_limits
 
 from .engine import BacktestEngine, EngineConfig, assert_no_lookahead
-from .execution import ExecutionModel, scenarios
+from .execution import (
+    DEFAULT_PROFILE_PATH,
+    HISTORICAL_STRICT,
+    STRESS_CALIBRATION,
+    ExecutionModel,
+    scenarios,
+)
 from .metrics import breakeven_extra_bps, concentration, daily_rows, summarize
 from .types import MOSCOW
 
@@ -43,6 +49,7 @@ class ExperimentConfig:
     git_sha: str | None = None
     data_manifest_sha256: str | None = None
     robustness: bool = True
+    stress_calibration: bool = False
 
     def __post_init__(self):
         if (not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", self.run_id)
@@ -104,42 +111,78 @@ def trade_rows(result):
     return trades
 
 
-def capacity(evaluate, settings, profile, adv):
-    if not profile or not adv:
-        return None, []
+def capacity(evaluate, settings, model, adv):
     rows = []
     initial = settings.accounting.target_aum_rub
+    unavailable = [reason for present, reason in ((model.profile, "profile_missing"), (adv, "adv_missing"))
+                   if not present]
+    if unavailable:
+        return None, rows, dict.fromkeys(unavailable, 1)
+    reasons = Counter()
     for scale in (1, 2, 5, 10):
         config = replace(settings, accounting=replace(settings.accounting, target_aum_rub=initial * scale))
         result = evaluate(config)
         score = summarize(result)["excess_sharpe"]
-        supported = bool(result.fills) and not result.counters.get("liquidity_clipped_orders", 0)
+        failures = Counter()
+        if not result.fills:
+            failures["no_fills"] += 1
+        if result.counters.get("liquidity_clipped_orders", 0):
+            failures["liquidity_clipped_orders"] += result.counters["liquidity_clipped_orders"]
         for _, fill, _ in result.fills:
             local = fill.ts.astimezone(MOSCOW)
-            limit = profile.get((fill.secid, local.hour, "buy" if fill.qty > 0 else "sell"))
+            limit, reason = model.select_calibration(fill.secid, fill.ts, fill.qty, fill.notional)
+            if reason:
+                failures[reason] += 1
             turnover = adv.get((fill.secid, local.date()))
-            supported &= bool(limit and turnover and str(limit["last_session"]) < str(local.date())
-                              and fill.notional <= min(turnover * .01, limit["max_order_rub_l2"]))
-        passed = supported and score is not None and score >= .5 and not result.unresolved
+            if not turnover:
+                failures["adv_unavailable_for_fill"] += 1
+            elif fill.notional > turnover * .01:
+                failures["above_adv_limit"] += 1
+            if limit and fill.notional > limit["max_order_rub_l2"]:
+                failures["above_l2_depth_limit"] += 1
+        supported = not failures
+        if score is None:
+            failures["excess_sharpe_unavailable"] += 1
+        elif score < .5:
+            failures["excess_sharpe_below_threshold"] += 1
+        if result.unresolved:
+            failures["open_positions"] += 1
+        reasons.update(failures)
         rows.append(dict(aum_rub=initial * scale, excess_sharpe=score, limits_supported=supported,
-                         passed=passed, fills=len(result.fills)))
+                         passed=not failures, fills=len(result.fills), reasons=dict(failures)))
     eligible = [row["aum_rub"] for row in rows if row["passed"]]
-    return max(eligible, default=None), rows
+    return max(eligible, default=None), rows, dict(reasons)
 
 
 def run_experiment(config, factory, dataset, instruments, *, profile=None, observed_spread=None,
-                   cutoffs=(), output_root=None):
+                   profile_source=None, cutoffs=(), output_root=None):
     if config.hypothesis and not cutoffs:
         raise ValueError("Registered runs require lookahead cutoffs")
     adv = {(ticker, day): value for ticker, day, value in dataset.adv}
-    profile = profile if profile is not None else ExecutionModel.load_profile()
+    if profile is None:
+        profile = ExecutionModel.load_profile()
+        profile_source = profile_source or str(DEFAULT_PROFILE_PATH)
+    else:
+        profile_source = profile_source or "caller_supplied"
+    profile_dates = {
+        field: selector((str(row[field]) for row in profile.values() if row.get(field)), default=None)
+        for field, selector in (("first_session", min), ("last_session", max))
+    }
 
-    def engine(settings):
-        return BacktestEngine(settings, instruments, ExecutionModel(
-            settings.execution, profile, observed_spread, adv))
+    def execution_model(settings, mode):
+        return ExecutionModel(settings.execution, profile, observed_spread, adv, calibration_mode=mode)
 
-    def evaluate(settings, strategy_factory=factory):
-        return engine(settings).run(strategy_factory(), dataset)
+    def engine(settings, mode=HISTORICAL_STRICT):
+        return BacktestEngine(settings, instruments, execution_model(settings, mode))
+
+    def evaluate(settings, strategy_factory=factory, *, mode=HISTORICAL_STRICT):
+        return engine(settings, mode).run(strategy_factory(), dataset)
+
+    def capacity_report(settings, mode):
+        estimate, rows, reasons = capacity(
+            lambda scaled: evaluate(scaled, mode=mode), settings, execution_model(settings, mode), adv)
+        return dict(mode=mode, profile_source=str(profile_source), **profile_dates,
+                    estimated_capacity_rub=estimate, rows=rows, reasons=reasons)
 
     results, equity, trades, executions = {}, [], [], []
     base_settings = None
@@ -176,8 +219,14 @@ def run_experiment(config, factory, dataset, instruments, *, profile=None, obser
                 removals[ticker] = summarize(rerun)["excess_return"]
             base["leave_one_ticker_out"] = removals
             base["leave_one_ticker_out_worst"] = min(removals.values(), default=None)
-            base["estimated_capacity_rub"], base["capacity_stress"] = capacity(
-                evaluate, base_settings, profile, adv)
+            historical = capacity_report(base_settings, HISTORICAL_STRICT)
+            base["estimated_capacity_rub"] = historical["estimated_capacity_rub"]
+            base["capacity_stress"] = historical["rows"]
+            base["capacity_calibration"] = {key: value for key, value in historical.items() if key != "rows"}
+        if config.stress_calibration:
+            stress_settings = replace(base_settings, execution=replace(base_settings.execution,
+                                                                        l2_slippage_quantile="p90"))
+            base["stress_calibration"] = capacity_report(stress_settings, STRESS_CALIBRATION)
     report = dict(run_id=config.run_id, config=asdict(config), scenarios=results,
                   instruments={ticker: asdict(spec) for ticker, spec in sorted(instruments.items())},
                   lookahead="pass" if cutoffs else "not_run")

@@ -1,10 +1,11 @@
 from dataclasses import replace
 from datetime import timedelta
 
+import polars as pl
 import pytest
 
 from trading_model.engine import BacktestEngine, EngineConfig
-from trading_model.execution import ExecutionConfig, ExecutionModel
+from trading_model.execution import STRESS_CALIBRATION, ExecutionConfig, ExecutionModel
 from trading_model.types import Delisting, Signal
 
 
@@ -25,17 +26,19 @@ def test_delay_and_liquidity_lot_rounding(sample):
     assert fill.notional <= reduced.value_rub * .02
 
 
-def test_empty_minute_cancels_entry_and_delays_exit(sample):
+@pytest.mark.parametrize("empty", [{"synthetic": True}, {"volume": 0}, {"value_rub": 0.}])
+def test_empty_minute_cancels_entry_and_delays_exit(sample, empty):
     data, specs = sample
     bars = data.bars
     engine = BacktestEngine(EngineConfig(), specs)
-    invalid = replace(bars[1], synthetic=True)
+    invalid = replace(bars[1], **empty)
     cancelled = engine.run(Entry(), replace(data, bars=(bars[0], invalid, *bars[2:])))
     assert not cancelled.fills
-    invalid = replace(bars[2], synthetic=True)
+    invalid = replace(bars[2], **empty)
     delayed = engine.run(Entry(), replace(data, bars=(*bars[:2], invalid, *bars[3:])))
-    assert delayed.fills[-1][1].reference == 108
-    assert delayed.counters["delayed_exits_count"] == 2
+    assert delayed.fills[-1][1].ts == bars[3].start
+    assert delayed.fills[-1][1].reference == 107
+    assert delayed.counters["delayed_exits_count"] == 1
 
 
 @pytest.mark.parametrize("qty", [10, 5000])
@@ -47,10 +50,12 @@ def test_opening_fill_ignores_current_bar_turnover(sample, qty):
     fills = [
         model.market(replace(bar, value_rub=turnover), specs["A"], qty,
                      data.bars[0].end, sigma=.02, opening_turnover_rub=1_000_000)
-        for turnover in (0, 1_000_000, 10_000_000)
+        for turnover in (100_000, 1_000_000, 10_000_000)
     ]
     assert fills[0] is not None
     assert fills[0] == fills[1] == fills[2]
+    assert model.market(replace(bar, value_rub=0), specs["A"], qty,
+                        bar.start, opening_turnover_rub=1_000_000) is None
 
 
 def test_engine_opening_fill_uses_completed_bar(sample):
@@ -59,6 +64,9 @@ def test_engine_opening_fill_uses_completed_bar(sample):
     engine = BacktestEngine(EngineConfig(), specs)
     baseline = engine.run(Entry(), data).fills[0][1]
     changed = replace(opening, volume=0, value_rub=0)
+    result = engine.run(Entry(), replace(data, bars=(first, changed, *rest)))
+    assert not result.fills
+    changed = replace(opening, value_rub=1_000)
     result = engine.run(Entry(), replace(data, bars=(first, changed, *rest)))
     assert result.fills[0][1] == baseline
     thin = replace(first, value_rub=1)
@@ -91,3 +99,90 @@ def test_l2_profile_requires_earlier_calibration(sample):
     assert model.calibration(bar, 1) is None
     tomorrow = replace(bar, start=bar.start + timedelta(days=1), end=bar.end + timedelta(days=1))
     assert model.calibration(tomorrow, 1) == row
+
+
+
+@pytest.mark.parametrize("empty", [{"volume": 0}, {"value_rub": 0.}])
+def test_empty_gap_cannot_trigger_protection_or_change_the_mark(sample, empty):
+    data, specs = sample
+    first, entry, gap, *_ = data.bars
+
+    class StopEntry(Entry):
+        def on_bar(self, ctx):
+            return [replace(signal, stop_pct=.05, horizon_bars=20) for signal in super().on_bar(ctx)]
+
+    empty_gap = replace(gap, open=60., low=60., high=61., close=61., **empty)
+    result = BacktestEngine(EngineConfig(), specs).run(
+        StopEntry(), replace(data, bars=(first, entry, empty_gap)))
+    assert [fill.reason for _, fill, _ in result.fills] == ["entry"]
+    assert result.equity[-1].close == result.equity[-2].close
+    assert result.equity[-1].worst == result.equity[-2].close
+
+
+@pytest.mark.parametrize("gap", [timedelta(days=3), timedelta(minutes=10)])
+def test_session_open_uses_matching_completed_minutes_or_skips(sample, gap):
+    data, specs = sample
+    first, closing, opening = data.bars[:3]
+    monday = replace(opening, start=first.start + gap, end=first.end + gap)
+    friday = replace(closing, value_rub=100.)
+    if gap.days:
+        friday = replace(friday, start=first.start + timedelta(hours=8, minutes=39),
+                         end=first.end + timedelta(hours=8, minutes=39))
+
+    class AtClose(Entry):
+        def on_bar(self, ctx):
+            return [Signal("A", 1, 1., 1)] if ctx.as_of == friday.end else []
+
+    # For the intraday restart, prior days have an opening at the same clock time.
+    prior_session = timedelta(days=3 if gap.days else 1)
+    matching = replace(first, start=monday.start - prior_session,
+                       end=monday.end - prior_session, value_rub=5_000_000)
+    second = replace(matching, start=matching.start - timedelta(days=1),
+                     end=matching.end - timedelta(days=1), value_rub=15_000_000)
+    third = replace(second, start=second.start - timedelta(days=1),
+                    end=second.end - timedelta(days=1), value_rub=80_000_000)
+    d = replace(data, bars=(third, second, matching, friday, monday))
+    cold = BacktestEngine(EngineConfig(), specs).run(AtClose(), d)
+    assert not cold.fills
+    assert cold.counters["missing_opening_reference_orders"] == 1
+
+    cfg = ExecutionConfig(opening_lookback_sessions=3, opening_min_sessions=3)
+    model = ExecutionModel(cfg)
+    warm = BacktestEngine(EngineConfig(execution=cfg), specs).run(AtClose(), d)
+    expected = model.market(monday, specs["A"], 970, friday.end,
+                            opening_turnover_rub=15_000_000, sigma=.02)
+    assert (warm.fills[0][1].price, warm.fills[0][1].qty) == (expected.price, expected.qty)
+
+
+def test_l2_size_buckets_and_all_in_slippage(sample, tmp_path):
+    data, specs = sample
+    bar = data.bars[0]
+    amounts = (50_000, 200_000, 500_000, 1_000_000)
+    rows = [dict(secid="A", hour_msk=10, side="buy", amount_rub=size,
+                 first_session="2025-01-02", last_session="2025-01-09",
+                 spread_bps_p50=20., slippage_bps_p50=15. + i,
+                 slippage_bps_p90=40. + i, max_order_rub_l2=2_000_000.)
+            for i, size in enumerate(amounts)]
+    path = tmp_path / "profile.parquet"
+    pl.from_dicts(rows[::-1]).write_parquet(path)
+    profile = ExecutionModel.load_profile(path)
+    assert len(profile) == 4
+    model = ExecutionModel(ExecutionConfig(max_participation_rate=1.), profile)
+    for amount, bucket in ((50_000, 50_000), (50_001, 200_000), (500_001, 1_000_000)):
+        selected, reason = model.select_calibration("A", bar.start, 1, amount)
+        assert reason is None
+        assert selected["amount_rub"] == bucket
+    assert model.select_calibration("A", bar.start, 1, 1_000_001) == (None, "above_max_order_bucket")
+    same_day = bar.start - timedelta(days=1)
+    assert model.select_calibration("A", same_day, 1, 60_000) == (None, "profile_not_yet_available")
+    stress_model = ExecutionModel(model.config, profile, calibration_mode=STRESS_CALIBRATION)
+    assert stress_model.select_calibration("A", same_day, 1, 60_000)[0]["amount_rub"] == 200_000
+    profile[("A", 10, "buy", 500_000)]["slippage_bps_p50"] = None
+    assert model.select_calibration("A", bar.start, 1, 200_001) == (None, "slippage_quantile_unavailable")
+    base = model.market(bar, specs["A"], 600, bar.start, sigma=.08,
+                        opening_turnover_rub=5_000_000)
+    stress_config = replace(model.config, l2_slippage_quantile="p90", spread_multiplier=2)
+    stress = ExecutionModel(stress_config, profile).market(
+        bar, specs["A"], 600, bar.start, sigma=.08, opening_turnover_rub=5_000_000)
+    assert base.price == pytest.approx(100.16)
+    assert stress.price == pytest.approx(100.41)

@@ -1,11 +1,12 @@
 """Deterministic event loop shared by development backtests."""
-from collections import defaultdict
+from collections import defaultdict, deque
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from itertools import groupby
 from math import floor
 from numbers import Integral
+from statistics import median
 
 from .accounting import AccountingConfig, PortfolioLedger
 from .allocator import AllocationConfig, PortfolioAllocator
@@ -97,7 +98,7 @@ class BacktestEngine:
         dividends = defaultdict(list)
         for event in dataset.dividends:
             dividends[event.ex_date].append(event)
-        book = _Simulation(self, ledger, events, index)
+        book = _Simulation(self, ledger, events)
         remaining_rebalances = set(rebalances)
         for number, (ts, group) in enumerate(groupby(timeline, key=lambda bar: bar.end)):
             bars = {bar.secid: bar for bar in group}
@@ -110,7 +111,7 @@ class BacktestEngine:
                                  [event for event in dividends[day] if event.known <= start])
             book.apply_events(start, number)
             for ticker, bar in bars.items():
-                if ledger.quantity(ticker) and not bar.synthetic and bar.start == start:
+                if ledger.quantity(ticker) and bar.tradable and bar.start == start:
                     ledger.marks[ticker] = bar.open
             book.execute_pending(number, bars, index)
             worst = book.mark_and_exit(number, bars)
@@ -126,6 +127,7 @@ class BacktestEngine:
                 for order in self.allocator.orders(ctx, signals, ledger, self.instruments, book.pending):
                     if order.signal.secid not in book.delisted:
                         book.pending[order.signal.secid] = number + self.config.execution.signal_delay_bars, order
+            book.observe_bars(bars.values())
             gross, net = book.exposures()
             close = ledger.equity()
             book.equity.append(EquityPoint(ts, close, min(close, worst), ledger.benchmark,
@@ -142,14 +144,16 @@ class BacktestEngine:
 
 
 class _Simulation:
-    def __init__(self, engine, ledger, events, index):
+    def __init__(self, engine, ledger, events):
         self.engine, self.ledger = engine, ledger
-        self.index = index
         self.events = iter(events)
         self.next_event = next(self.events, None)
         self.pending = {}
         self.protection = {}
         self.sigma = {}
+        self.last_bar = {}
+        self.last_tradable = {}
+        self.opening_samples = {}
         self.used = {}
         self.delisted = set()
         self.counters = defaultdict(int)
@@ -210,17 +214,48 @@ class _Simulation:
         self.record(self.engine.execution.forced(
             ts, ticker, self.engine.instruments[ticker], qty, price, reason), ts)
 
+    def starts_session(self, bar):
+        previous = self.last_bar.get(bar.secid)
+        return (previous is None or previous.start.astimezone(MOSCOW).date() != bar.start.astimezone(MOSCOW).date()
+                or bar.start - previous.end > bar.end - bar.start)
+
+    @staticmethod
+    def opening_slot(bar):
+        return bar.secid, bar.start.astimezone(MOSCOW).time(), bar.end - bar.start
+
+    def observe_bars(self, bars):
+        lookback = self.engine.execution.config.opening_lookback_sessions
+        for bar in bars:
+            if self.starts_session(bar):
+                self.last_tradable.pop(bar.secid, None)
+                if bar.tradable:
+                    samples = self.opening_samples.setdefault(self.opening_slot(bar), deque(maxlen=lookback))
+                    samples.append(bar)
+            self.last_bar[bar.secid] = bar
+            if bar.tradable:
+                self.last_tradable[bar.secid] = bar
+
+    def opening_reference(self, bar):
+        if self.starts_session(bar):
+            samples = self.opening_samples.get(self.opening_slot(bar), ())
+            if len(samples) >= self.engine.execution.config.opening_min_sessions:
+                return (median(row.value_rub for row in samples),
+                        median((row.high - row.low) / row.open for row in samples))
+        elif previous := self.last_tradable.get(bar.secid):
+            return previous.value_rub, (previous.high - previous.low) / previous.open
+        return None
+
     def fill_bar(self, bar, qty, signal_ts, reason, reference=None, at=None):
         ticker = bar.secid
         spec = self.engine.instruments[ticker]
         turnover = 0.
         sigma = self.sigma.get(ticker, 0.)
-        if at is None or at == bar.start:
-            history = PointInTimeMarketView(self.index, bar.start).bars(ticker)
-            if history and history[-1].tradable:
-                previous = history[-1]
-                turnover = previous.value_rub
-                sigma = (previous.high - previous.low) / previous.open
+        if qty and bar.tradable and (at is None or at == bar.start):
+            opening = self.opening_reference(bar)
+            if opening is None:
+                self.counters["missing_opening_reference_orders"] += 1
+                return None
+            turnover, sigma = opening
         return self.engine.execution.market(
             bar, spec, qty, signal_ts, reason=reason, reference=reference,
             sigma=sigma, used_rub=self.used.get(ticker, 0.), at=at,
@@ -268,7 +303,7 @@ class _Simulation:
             if not qty or ticker in self.delisted:
                 self.pending.pop(ticker)
                 continue
-            if bar is None or bar.synthetic or bar.start < order.ts:
+            if bar is None or not bar.tradable or bar.start < order.ts:
                 self.counters["delayed_exits_count" if closing else "skipped_entries"] += 1
                 if not closing:
                     self.pending.pop(ticker)
@@ -334,11 +369,10 @@ class _Simulation:
         adverse = {}
         for ticker, position in sorted(ledger.positions.items()):
             bar = bars.get(ticker)
-            if bar is None or bar.synthetic:
+            if bar is None or not bar.tradable:
                 continue
             state = self.protection.get(ticker)
-            if bar.tradable:
-                adverse[ticker] = bar.low if position.qty > 0 else bar.high
+            adverse[ticker] = bar.low if position.qty > 0 else bar.high
             if state is None:
                 continue
             trigger = self.engine.execution.stop_or_take(
@@ -346,10 +380,6 @@ class _Simulation:
             if trigger is None:
                 continue
             reason, price, gap = trigger
-            if not gap and not bar.tradable:
-                continue
-            if gap:
-                adverse.setdefault(ticker, bar.open)
             fill = self.fill_bar(bar, -position.qty, state.signal_ts, reason, price,
                                  bar.start if gap else bar.end)
             if fill:
