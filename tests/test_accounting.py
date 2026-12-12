@@ -32,7 +32,7 @@ def settings(**overrides):
 
 @pytest.mark.parametrize("rate", [0., .15])
 def test_cash_only_annual_rate(rate):
-    ledger = PortfolioLedger(settings(), {})
+    ledger = PortfolioLedger(settings(cash_mode="legacy_rusfar"), {})
     ledger.start_day(date(2025, 1, 1), rate)
     ledger.start_day(date(2026, 1, 1), rate)
     assert ledger.equity() == pytest.approx(1_000_000 * (1 + rate), abs=.01)
@@ -41,7 +41,7 @@ def test_cash_only_annual_rate(rate):
 
 @pytest.mark.parametrize(("day", "n"), [(date(2025, 1, 13), 3), (date(2025, 1, 20), 10)])
 def test_short_borrow_uses_calendar_days(day, n):
-    ledger = PortfolioLedger(settings(borrow_spread=.1825), {"A": Instrument(1)})
+    ledger = PortfolioLedger(settings(margin_mode="legacy", borrow_spread=.1825), {"A": Instrument(1)})
     ledger.start_day(STAMP.date(), 0.)
     ledger.apply(fill("A", -100, 100))
     ledger.start_day(day, 0.)
@@ -51,18 +51,18 @@ def test_short_borrow_uses_calendar_days(day, n):
 
 @pytest.mark.parametrize(("qty", "pnl"), [(-100, 0.), (100, -130.)])
 def test_dividend_gap(qty, pnl):
-    ledger = PortfolioLedger(settings(borrow_spread=0), {"A": Instrument(1)})
+    ledger = PortfolioLedger(settings(margin_mode="legacy", borrow_spread=0), {"A": Instrument(1)})
     ledger.start_day(STAMP.date(), 0.)
     ledger.apply(fill("A", qty, 100))
     day = STAMP.date() + timedelta(days=1)
-    ledger.start_day(day, 0., [Dividend("A", day, STAMP, 10)])
+    ledger.start_day(day, 0., [Dividend("A", day, STAMP, 10, payout_date=day, short_debit_date=day)])
     ledger.marks["A"] = 90
     assert ledger.equity() == 1_000_000 + pnl
     assert ledger.equity() == ledger.cash_rub + qty * 90
 
 
 def test_tax_and_variation_margin():
-    cfg = AccountingConfig(target_aum_rub=100_000)
+    cfg = AccountingConfig(target_aum_rub=100_000, cash_mode="legacy_rusfar")
     ledger = PortfolioLedger(cfg, {"F": Instrument(1, 10, True, 2_000)})
     ledger.start_day(STAMP.date(), 0.)
     ledger.apply(fill("F", 10, 1_000))
@@ -118,13 +118,15 @@ def test_roll_uses_both_legs_and_real_contracts():
 
 
 def test_variation_margin_cannot_draw_from_parked_lqdt():
-    ledger = PortfolioLedger(settings(target_aum_rub=100_000), {"F": Instrument(1, 10, True, 2_000)})
+    ledger = PortfolioLedger(settings(target_aum_rub=100_000, cash_mode="legacy_rusfar", margin_mode="legacy"),
+                             {"F": Instrument(1, 10, True, 2_000)})
     ledger.start_day(STAMP.date(), 0.)
     ledger.apply(fill("F", 10, 1_000))
     ledger.settle(Settlement(STAMP, "F", 800))
     assert ledger.equity() == 80_000
     assert ledger.cash_rub == -5_000
     assert ledger.lqdt_rub == 85_000
-    assert ledger.margin_shortfall_rub == 5_000
+    assert ledger.margin_shortfall_rub == 20_000
+    assert ledger.maintenance_shortfall() == -ledger.cash_rub + ledger.cash_reserve()
     ledger.start_day(STAMP.date() + timedelta(days=3), 0.)
     assert ledger.overdraft_rub == pytest.approx(5_000 * .10 * 3 / 365)

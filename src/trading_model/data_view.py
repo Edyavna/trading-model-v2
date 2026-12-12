@@ -14,6 +14,7 @@ from .minute_units import normalize_minutes, split_evidence
 from .types import (
     MOSCOW,
     Bar,
+    CashFundQuote,
     Delisting,
     Dividend,
     Instrument,
@@ -41,6 +42,8 @@ class Dataset:
     adv: tuple[tuple[str, date, float], ...] = ()
     _ordered_bars: bool = False
     splits: tuple[Split, ...] = ()
+    cash_fund_quotes: tuple[CashFundQuote, ...] = ()
+    business_days: tuple[date, ...] = ()
 
     def slice_until(self, cutoff):
         local_day = cutoff.astimezone(MOSCOW).date()
@@ -129,8 +132,10 @@ class PointInTimeMarketView:
         return MappingProxyType(dict(row.sectors) if row else {})
 
     def corporate_actions_known(self):
-        return tuple(row for row in (*self.__index.dividends, *self.__index.splits)
-                     if row.known is not None and row.known <= self.as_of)
+        visible_dividends = (replace(row, payout_date=None, short_debit_date=None) for row in self.__index.dividends
+                             if row.known is not None and row.known <= self.as_of)
+        visible_splits = (row for row in self.__index.splits if row.known is not None and row.known <= self.as_of)
+        return (*visible_dividends, *visible_splits)
 
     def risk_free_rate(self):
         return self.__index.risk_free_before(self.as_of.astimezone(MOSCOW).date())
@@ -174,8 +179,12 @@ def load_dev_dividends(processed, start, end, tickers):
         keys.add(key)
         ex_date, known = date.fromisoformat(row["ex_div_date"]), _published_at(row)
         if start <= ex_date <= end or known is not None and known.astimezone(MOSCOW).date() <= end:
+            payout = row.get("payout_date")
+            short_debit = row.get("short_debit_date")
             dividends.append(Dividend(row["secid"], ex_date, known, row["amount"],
-                                      date.fromisoformat(row["record_date"])))
+                                      date.fromisoformat(row["record_date"]),
+                                      date.fromisoformat(payout) if payout else None,
+                                      date.fromisoformat(short_debit) if short_debit else None))
     return tuple(dividends)
 
 
@@ -190,7 +199,20 @@ def _load_dev_splits(end, tickers):
     return tuple(splits)
 
 
-def load_dev(start, end, tickers, *, minutes=1, rank=40):
+def _load_cash_fund(start, end):
+    path = PROCESSED / "lqdt_daily.parquet"
+    if not path.is_file():
+        return ()
+    rows = (_safe_parquet(path).filter(pl.col("tradedate").str.to_date().is_between(start, end))
+            .select("tradedate", "close", "volume", "source_secid", "boardid").sort("tradedate").collect())
+    if (rows["tradedate"].n_unique() != rows.height
+            or rows.filter((pl.col("boardid") != "TQTF") | ~pl.col("source_secid").is_in(["VTBM", "LQDT"])).height):
+        raise ValueError("Unexpected Dev cash-fund market, ticker or duplicate date")
+    return tuple(CashFundQuote(date.fromisoformat(day), close, volume, ticker)
+                 for day, close, volume, ticker, _ in rows.iter_rows())
+
+
+def load_dev(start, end, tickers, *, minutes=1, rank=40, business_days=()):
     """Load development bars only. Larger bars keep incomplete buckets out."""
     if not DEV_START <= start <= end <= DEV_END or minutes not in (1, 5, 15, 60):
         raise ValueError("Invalid development range or interval")
@@ -246,7 +268,8 @@ def load_dev(start, end, tickers, *, minutes=1, rank=40):
                   for day, value in risk_free.iter_rows() if value is not None)
     dividends = load_dev_dividends(PROCESSED, start, end, tickers)
     splits = _load_dev_splits(end, tickers)
-    return Dataset(bars, snapshots, rates, dividends, adv=adv, _ordered_bars=True, splits=splits)
+    return Dataset(bars, snapshots, rates, dividends, adv=adv, _ordered_bars=True, splits=splits,
+                   cash_fund_quotes=_load_cash_fund(start, end), business_days=tuple(business_days))
 
 
 def load_forts_specs(tickers, path=PROCESSED / "forts_contracts.parquet"):

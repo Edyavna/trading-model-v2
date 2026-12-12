@@ -79,7 +79,7 @@ def trade_rows(result):
     for observed, fill, realized in result.fills:
         while event is not None and event[0] <= fill.ts:
             _, ticker, kind, cash = event
-            if ticker in states:
+            if ticker in states and kind in {"borrow", "dividend", "variation_margin", "funding"}:
                 states[ticker]["cashflows"][kind] += cash
             event = next(flows, None)
         ticker = fill.secid
@@ -190,14 +190,17 @@ def run_experiment(config, factory, dataset, instruments, *, profile=None, obser
         if cutoffs:
             assert_no_lookahead(engine(config.engine), factory, dataset, cutoffs)
         for label, (execution, borrow) in scenarios(config.engine.execution).items():
-            settings = replace(config.engine, execution=execution,
-                               accounting=replace(config.engine.accounting, borrow_spread=borrow))
+            accounting = config.engine.accounting
+            if accounting.margin_mode == "legacy":
+                accounting = replace(accounting, borrow_spread=borrow)
+            settings = replace(config.engine, execution=execution, accounting=accounting)
             result = evaluate(settings)
             rows = trade_rows(result)
             metrics = summarize(result, n_eff=config.n_eff,
                                 trial_sharpe_std_daily=config.trial_sharpe_std_daily, seed=config.seed)
             metrics.update(concentration(row["net_pnl_rub"] for row in rows))
             results[label] = dict(metrics, counters=result.counters, unresolved=result.unresolved,
+                                  accounting=result.accounting,
                                   n_trades=len(rows), n_signals=len(result.signals))
             equity.extend(dict(row, scenario=label) for row in daily_rows(result))
             trades.extend(dict(row, scenario=label) for row in rows)

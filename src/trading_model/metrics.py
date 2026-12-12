@@ -118,6 +118,10 @@ def daily_rows(result):
                            after_tax=row.after_tax, cash_rub=row.cash_rub, lqdt_rub=row.lqdt_rub,
                            excess_equity=row.close / row.benchmark,
                            gross_rub=row.gross_rub, net_rub=row.net_rub,
+                           dividend_receivable_rub=row.dividend_receivable_rub,
+                           dividend_payable_rub=row.dividend_payable_rub, tax_liability_rub=row.tax_liability_rub,
+                           lqdt_units=row.lqdt_units, lqdt_pending_rub=row.lqdt_pending_rub,
+                           margin_deficit_rub=row.margin_deficit_rub,
                            cash_share=row.cash_rub / row.close if row.close > 0 else None)
     return list(by_day.values())
 

@@ -1,22 +1,17 @@
 """Read existing margin fee operations without placing trades."""
 import argparse
-import json
 import os
 from datetime import UTC, date, datetime, time, timedelta
-from pathlib import Path
 
+from ..margin_tariffs import load_margin_tariffs
 from .common import LIVE, atomic_json, finish, quote
 from .tinvest_client import BrokerError, TInvest
 
-TARIFFS = Path("configs/broker_margin_tariffs.json")
 FEE = "OPERATION_TYPE_MARGIN_FEE"
 
 
 def tariff_estimate(plan, amount):
-    tiers = json.loads(TARIFFS.read_text(encoding="utf-8"))["plans"][plan]
-    tier = next(tier for tier in tiers
-                if tier["maximum_rub"] is None or amount <= tier["maximum_rub"])
-    return round(tier.get("fee_rub", amount * tier.get("rate_per_day", 0)), 2)
+    return load_margin_tariffs().daily_fee(plan, amount)
 
 
 def charges(client, account, day):
