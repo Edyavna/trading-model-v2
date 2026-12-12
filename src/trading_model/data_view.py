@@ -4,11 +4,13 @@ from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
+from fractions import Fraction
 from pathlib import Path
 from types import MappingProxyType
 
 import polars as pl
 
+from .minute_units import normalize_minutes, split_evidence
 from .types import (
     MOSCOW,
     Bar,
@@ -18,6 +20,7 @@ from .types import (
     Roll,
     Settlement,
     ShortLimit,
+    Split,
     Universe,
 )
 
@@ -37,13 +40,18 @@ class Dataset:
     delistings: tuple[Delisting, ...] = ()
     adv: tuple[tuple[str, date, float], ...] = ()
     _ordered_bars: bool = False
+    splits: tuple[Split, ...] = ()
 
     def slice_until(self, cutoff):
+        local_day = cutoff.astimezone(MOSCOW).date()
         return replace(
             self, bars=tuple(bar for bar in self.bars if bar.end <= cutoff),
             universes=tuple(item for item in self.universes if item.known <= cutoff),
             rates=tuple(item for item in self.rates if item[0] < cutoff.astimezone(MOSCOW).date()),
-            dividends=tuple(item for item in self.dividends if item.known <= cutoff),
+            dividends=tuple(item for item in self.dividends
+                            if item.ex_date <= local_day or item.known is not None and item.known <= cutoff),
+            splits=tuple(item for item in self.splits
+                         if item.effective <= local_day or item.known is not None and item.known <= cutoff),
             short_limits=tuple(item for item in self.short_limits if item.known <= cutoff),
             settlements=tuple(item for item in self.settlements if item.ts <= cutoff),
             rolls=tuple(item for item in self.rolls if item.ts <= cutoff),
@@ -76,6 +84,7 @@ class MarketIndex:
         self.rates = sorted(dataset.rates)
         self.rate_days = [row[0] for row in self.rates]
         self.dividends = dataset.dividends
+        self.splits = dataset.splits
         self.short_limits = defaultdict(list)
         for row in sorted(dataset.short_limits, key=lambda row: row.known):
             self.short_limits[row.secid].append(row)
@@ -120,7 +129,8 @@ class PointInTimeMarketView:
         return MappingProxyType(dict(row.sectors) if row else {})
 
     def corporate_actions_known(self):
-        return tuple(row for row in self.__index.dividends if row.known <= self.as_of)
+        return tuple(row for row in (*self.__index.dividends, *self.__index.splits)
+                     if row.known is not None and row.known <= self.as_of)
 
     def risk_free_rate(self):
         return self.__index.risk_free_before(self.as_of.astimezone(MOSCOW).date())
@@ -141,6 +151,45 @@ def _safe_parquet(path):
     return pl.scan_parquet(path)
 
 
+def _published_at(row):
+    if row.get("published_at"):
+        timestamp = datetime.fromisoformat(row["published_at"])
+        if timestamp.utcoffset() is not None:
+            return timestamp
+    if row.get("published_date"):
+        return datetime.fromisoformat(row["published_date"]).replace(tzinfo=MOSCOW) + timedelta(days=1)
+    return None
+
+
+def load_dev_dividends(processed, start, end, tickers):
+    actions = (_safe_parquet(processed / "dividends_reconciled.parquet")
+               .filter(pl.col("secid").is_in(tickers)).collect())
+    dividends = []
+    keys = set()
+    for row in actions.iter_rows(named=True):
+        key = row["secid"], row["record_date"]
+        if (key in keys or row["currency"] != "RUB"
+                or row["evidence"] not in {"issuer", "two_public_sources"}):
+            raise ValueError(f"Unverified or duplicate execution dividend: {key}")
+        keys.add(key)
+        ex_date, known = date.fromisoformat(row["ex_div_date"]), _published_at(row)
+        if start <= ex_date <= end or known is not None and known.astimezone(MOSCOW).date() <= end:
+            dividends.append(Dividend(row["secid"], ex_date, known, row["amount"],
+                                      date.fromisoformat(row["record_date"])))
+    return tuple(dividends)
+
+
+def _load_dev_splits(end, tickers):
+    splits = []
+    for row in split_evidence():
+        day, known = date.fromisoformat(row["date"]), _published_at(row)
+        if row["secid"] in tickers and (day <= end or known is not None and known.astimezone(MOSCOW).date() <= end):
+            ratio = Fraction(str(row["new_per_old"]))
+            splits.append(Split(row["secid"], day, ratio.numerator, ratio.denominator,
+                                known, row.get("lot_after")))
+    return tuple(splits)
+
+
 def load_dev(start, end, tickers, *, minutes=1, rank=40):
     """Load development bars only. Larger bars keep incomplete buckets out."""
     if not DEV_START <= start <= end <= DEV_END or minutes not in (1, 5, 15, 60):
@@ -153,9 +202,8 @@ def load_dev(start, end, tickers, *, minutes=1, rank=40):
     scans = [_safe_parquet(path) for path in paths if path.is_file()]
     if not scans:
         raise ValueError("No matching development bars")
-    source = pl.concat(scans).filter(
-        pl.col("session_date").is_between(start, end), pl.col("session_phase") == "main",
-    ).select("secid", "ts_utc", "open", "high", "low", "close", "volume_shares",
+    minutes_source = pl.concat(scans).filter(pl.col("session_date").is_between(start, end))
+    source = normalize_minutes(minutes_source).filter(pl.col("session_phase") == "main").select("secid", "ts_utc", "open", "high", "low", "close", "volume_shares",
              "value_rub", "is_synthesized")
     if minutes > 1:
         # Each ticker/year shard is ordered by the downloader and validated in the manifest build.
@@ -196,17 +244,9 @@ def load_dev(start, end, tickers, *, minutes=1, rank=40):
         "tradedate", "close").collect()
     rates = tuple((date.fromisoformat(str(day)), value / 100)
                   for day, value in risk_free.iter_rows() if value is not None)
-    actions = _safe_parquet(PROCESSED / "dividends.parquet").collect()
-    dividends = tuple(Dividend(
-        row["secid"], date.fromisoformat(str(row["ex_div_date"])),
-        (datetime.fromisoformat(row["published_at"]) if row.get("published_at")
-         and datetime.fromisoformat(row["published_at"]).utcoffset() is not None
-         else datetime.fromisoformat(row["published_date"]).replace(tzinfo=MOSCOW) + timedelta(days=1)),
-        row["dividend_gross_rub"],
-    ) for row in actions.iter_rows(named=True)
-        if row.get("published_date") and row.get("ex_div_date") and row["currency"].upper() == "RUB"
-        and row["secid"] in tickers)
-    return Dataset(bars, snapshots, rates, dividends, adv=adv, _ordered_bars=True)
+    dividends = load_dev_dividends(PROCESSED, start, end, tickers)
+    splits = _load_dev_splits(end, tickers)
+    return Dataset(bars, snapshots, rates, dividends, adv=adv, _ordered_bars=True, splits=splits)
 
 
 def load_forts_specs(tickers, path=PROCESSED / "forts_contracts.parquet"):

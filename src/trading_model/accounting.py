@@ -1,9 +1,9 @@
 """Rubledenominated ledger for shared spot and futures capital."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, time
 from math import isfinite
 
-from .types import MOSCOW
+from .types import MOSCOW, Split
 
 
 @dataclass(frozen=True)
@@ -39,7 +39,7 @@ class Position:
 class PortfolioLedger:
     def __init__(self, settings, instruments):
         self.settings = settings
-        self.instruments = instruments
+        self.instruments = dict(instruments)
         self.cash_rub = settings.target_aum_rub
         self.lqdt_rub = 0.
         self.benchmark = self.taxed_benchmark = self.cash_rub
@@ -52,6 +52,8 @@ class PortfolioLedger:
         self.margin_shortfall_rub = 0.
         self.cashflows = []
         self.day = None
+        self.applied_splits = {}
+        self.applied_dividends = {}
 
     def quantity(self, ticker):
         position = self.positions.get(ticker)
@@ -100,6 +102,32 @@ class PortfolioLedger:
         self.tax_paid += debit
         self.taxable = 0.
 
+    def apply_split(self, event: Split):
+        key = event.secid, event.effective
+        terms = event.new_shares, event.old_shares, event.lot_after
+        if key in self.applied_splits:
+            if self.applied_splits[key] != terms:
+                raise ValueError(f"{event.secid} {event.effective}: conflicting split terms")
+            return False
+        spec = self.instruments[event.secid]
+        if spec.futures:
+            raise ValueError(f"{event.secid}: equity split on futures contract")
+        position = self.positions.get(event.secid)
+        if position is not None:
+            qty, remainder = divmod(position.qty * event.new_shares, event.old_shares)
+            if remainder:
+                raise ValueError(f"{event.secid} {event.effective}: fractional split entitlement "
+                                 f"for {position.qty} shares requires verified broker treatment")
+            price_factor = event.old_shares / event.new_shares
+            position.qty = qty
+            position.basis *= price_factor
+            position.entry_price *= price_factor
+            self.marks[event.secid] *= price_factor
+        if event.lot_after is not None:
+            self.instruments[event.secid] = replace(spec, lot=event.lot_after)
+        self.applied_splits[key] = terms
+        return True
+
     def start_day(self, day, rate, dividends=()):
         if not isfinite(rate) or rate <= -1:
             raise ValueError("Invalid daily cash benchmark rate")
@@ -141,6 +169,15 @@ class PortfolioLedger:
             self.cash_rub += self.lqdt_rub
             self.lqdt_rub = 0.
         for event in dividends:
+            if event.ex_date != day:
+                raise ValueError(f"{event.secid}: dividend passed on a date other than ex-date")
+            key = event.secid, event.record_date or event.ex_date
+            terms = event.ex_date, event.amount
+            if key in self.applied_dividends:
+                if self.applied_dividends[key] != terms:
+                    raise ValueError(f"{event.secid} {key[1]}: conflicting dividend terms")
+                continue
+            self.applied_dividends[key] = terms
             qty = self.quantity(event.secid)
             if qty and not self.instruments[event.secid].futures:
                 cash = qty * event.amount * (1 - self.settings.dividend_tax if qty > 0 else 1)

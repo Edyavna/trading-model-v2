@@ -82,7 +82,8 @@ class BacktestEngine:
             for ticker, target in rebalance.quantities.items():
                 spec = self.instruments.get(ticker)
                 if (spec is None or spec.futures or not isinstance(target, Integral)
-                        or isinstance(target, bool) or target < 0 or target % spec.lot):
+                        or isinstance(target, bool) or target < 0
+                        or not dataset.splits and target % spec.lot):
                     raise ValueError(f"Invalid long-only spot target for {ticker}: {target}")
         return self._run(None, dataset, rebalances)
 
@@ -99,16 +100,34 @@ class BacktestEngine:
         for event in dataset.dividends:
             dividends[event.ex_date].append(event)
         book = _Simulation(self, ledger, events)
+        splits = defaultdict(list)
+        for event in dataset.splits:
+            if event.secid in ledger.instruments:
+                splits[event.effective].append(event)
+        action_days = deque(sorted(splits.keys() | dividends.keys()))
+
+        def start_day(day):
+            for event in splits[day]:
+                book.apply_split(event)
+            risk_free = index.risk_free_before(day)
+            book.counters["missing_rusfar_sessions"] += int(risk_free is None)
+            ledger.start_day(day, risk_free or 0., dividends[day])
+
         remaining_rebalances = set(rebalances)
         for number, (ts, group) in enumerate(groupby(timeline, key=lambda bar: bar.end)):
             bars = {bar.secid: bar for bar in group}
             start = min(bar.start for bar in bars.values())
             day = start.astimezone(MOSCOW).date()
             if day != ledger.day:
-                risk_free = index.risk_free_before(day)
-                book.counters["missing_rusfar_sessions"] += int(risk_free is None)
-                ledger.start_day(day, risk_free or 0.,
-                                 [event for event in dividends[day] if event.known <= start])
+                while action_days and action_days[0] <= day:
+                    effective = action_days.popleft()
+                    if ledger.day is None and effective < day:
+                        for event in splits[effective]:
+                            book.apply_split(event)
+                    else:
+                        start_day(effective)
+                if ledger.day != day:
+                    start_day(day)
             book.apply_events(start, number)
             for ticker, bar in bars.items():
                 if ledger.quantity(ticker) and bar.tradable and bar.start == start:
@@ -124,7 +143,7 @@ class BacktestEngine:
                 ctx = PointInTimeMarketView(index, ts)
                 signals = sorted(strategy.on_bar(ctx), key=lambda row: (-abs(row.score), row.secid, row.side))
                 book.signals.extend((ts, signal) for signal in signals)
-                for order in self.allocator.orders(ctx, signals, ledger, self.instruments, book.pending):
+                for order in self.allocator.orders(ctx, signals, ledger, ledger.instruments, book.pending):
                     if order.signal.secid not in book.delisted:
                         book.pending[order.signal.secid] = number + self.config.execution.signal_delay_bars, order
             book.observe_bars(bars.values())
@@ -150,6 +169,7 @@ class _Simulation:
         self.next_event = next(self.events, None)
         self.pending = {}
         self.protection = {}
+        self.split_dates = {}
         self.sigma = {}
         self.last_bar = {}
         self.last_tradable = {}
@@ -162,6 +182,15 @@ class _Simulation:
     def record(self, fill, observed):
         realized = self.ledger.apply(fill)
         self.fills.append((observed, fill, realized))
+
+    def apply_split(self, event):
+        if not self.ledger.apply_split(event):
+            return
+        ticker = event.secid
+        self.split_dates[ticker] = event.effective
+        if self.pending.pop(ticker, None) is not None:
+            self.counters["split_stale_orders_cancelled"] += 1
+        self.counters["splits_applied"] += 1
 
     def apply_events(self, ts, number):
         from .types import Delisting, Roll
@@ -188,7 +217,7 @@ class _Simulation:
         qty = self.ledger.quantity(row.old)
         if not qty:
             return
-        old, new = (self.engine.instruments[ticker] for ticker in (row.old, row.new))
+        old, new = (self.ledger.instruments[ticker] for ticker in (row.old, row.new))
         if not old.futures or not new.futures or row.old == row.new:
             raise ValueError("Roll requires two listed futures contracts")
         old_protection = self.protection.pop(row.old, None)
@@ -212,7 +241,7 @@ class _Simulation:
 
     def force(self, ts, ticker, qty, price, reason):
         self.record(self.engine.execution.forced(
-            ts, ticker, self.engine.instruments[ticker], qty, price, reason), ts)
+            ts, ticker, self.ledger.instruments[ticker], qty, price, reason), ts)
 
     def starts_session(self, bar):
         previous = self.last_bar.get(bar.secid)
@@ -247,7 +276,7 @@ class _Simulation:
 
     def fill_bar(self, bar, qty, signal_ts, reason, reference=None, at=None):
         ticker = bar.secid
-        spec = self.engine.instruments[ticker]
+        spec = self.ledger.instruments[ticker]
         turnover = 0.
         sigma = self.sigma.get(ticker, 0.)
         if qty and bar.tradable and (at is None or at == bar.start):
@@ -268,7 +297,7 @@ class _Simulation:
 
     def exposures(self):
         ledger = self.ledger
-        values = [qty * ledger.marks[ticker] * self.engine.instruments[ticker].multiplier
+        values = [qty * ledger.marks[ticker] * self.ledger.instruments[ticker].multiplier
                   for ticker, qty in ledger.quantities().items()]
         return sum(map(abs, values)), sum(values)
 
@@ -279,7 +308,7 @@ class _Simulation:
         signed = fill.notional if fill.qty > 0 else -fill.notional
         sectors = ctx.sectors()
         sector = sectors.get(fill.secid)
-        used = sum(abs(qty) * self.ledger.marks[ticker] * self.engine.instruments[ticker].multiplier
+        used = sum(abs(qty) * self.ledger.marks[ticker] * self.ledger.instruments[ticker].multiplier
                    for ticker, qty in self.ledger.quantities().items() if sectors.get(ticker) == sector)
         return (gross + fill.notional <= equity * cfg.max_gross_exposure
                 and abs(net + signed) <= equity * cfg.max_net_exposure
@@ -314,7 +343,7 @@ class _Simulation:
                 if ticker not in ctx.universe():
                     self.counters["universe_rejections"] += 1
                     continue
-                spec = self.engine.instruments[ticker]
+                spec = self.ledger.instruments[ticker]
                 if qty < 0 and not spec.futures:
                     qty = -min(-qty, ctx.short_limit(ticker) // spec.lot * spec.lot)
             fill = self.fill_bar(bar, qty, order.ts, "exit" if closing else "entry")
@@ -332,8 +361,16 @@ class _Simulation:
                 self.protection.pop(ticker, None)
 
     def execute_targets(self, rebalance, bars, index):
-        deltas = [(target - self.ledger.quantity(ticker), ticker)
-                  for ticker, target in rebalance.quantities.items()]
+        deltas = []
+        decision_day = rebalance.signal_ts.astimezone(MOSCOW).date()
+        for ticker, target in rebalance.quantities.items():
+            effective = self.split_dates.get(ticker)
+            if effective is not None and decision_day < effective:
+                self.counters["split_stale_orders_cancelled"] += 1
+                continue
+            if target % self.ledger.instruments[ticker].lot:
+                raise ValueError(f"Target for {ticker} is not a multiple of the effective lot")
+            deltas.append((target - self.ledger.quantity(ticker), ticker))
         for qty, ticker in sorted(deltas, key=lambda row: (row[0] > 0, row[1])):
             if not qty:
                 continue
@@ -352,7 +389,7 @@ class _Simulation:
                 self.counters["unfilled_target_orders"] += 1
                 continue
             if qty > 0 and not self.ledger.can_open(fill):
-                spec = self.engine.instruments[ticker]
+                spec = self.ledger.instruments[ticker]
                 unit_cost = (fill.notional + fill.commission) / abs(fill.qty)
                 affordable = floor(self.ledger.cash_rub / (unit_cost * spec.lot)) * spec.lot
                 fill = self.fill_bar(bar, min(qty, max(0, affordable)), rebalance.signal_ts,
@@ -388,7 +425,7 @@ class _Simulation:
         # portion only. A take-profit touched later in the interval does not erase its adverse path.
         worst = ledger.equity(adverse)
         for fill, bar, requested, state in stops:
-            spec = self.engine.instruments[bar.secid]
+            spec = self.ledger.instruments[bar.secid]
             if fill.reason == "stop":
                 worst += -fill.qty * (fill.price - adverse[bar.secid]) * spec.multiplier - fill.commission
             self.book_fill(fill, bar, requested)

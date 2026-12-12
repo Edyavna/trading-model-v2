@@ -89,24 +89,32 @@
     {
       "secid": "GMKN",
       "date": "2024-04-08",
+      "published_date": "2024-04-05",
+      "lot_after": 10,
       "new_per_old": 100,
       "source": "https://www.moex.com/n68799"
     },
     {
       "secid": "TRNFP",
       "date": "2024-02-21",
+      "published_date": "2024-02-20",
+      "lot_after": 1,
       "new_per_old": 100,
       "source": "https://www.moex.com/n67684"
     },
     {
       "secid": "VTBR",
       "date": "2024-07-15",
+      "published_date": "2024-07-12",
+      "lot_after": 1,
       "new_per_old": 0.0002,
       "source": "https://www.moex.com/n71160"
     },
     {
       "secid": "PLZL",
       "date": "2025-03-27",
+      "published_date": "2025-03-26",
+      "lot_after": 1,
       "new_per_old": 10,
       "source": "https://www.moex.com/n88888"
     },

@@ -59,8 +59,31 @@ class Universe:
 class Dividend:
     secid: str
     ex_date: date
-    known: datetime
+    known: datetime | None
     amount: float
+    record_date: date | None = None
+
+    def __post_init__(self):
+        if (not isfinite(self.amount) or self.amount <= 0
+                or self.known is not None and self.known.utcoffset() is None):
+            raise ValueError("Invalid dividend amount or publication timestamp")
+
+
+@dataclass(frozen=True, slots=True)
+class Split:
+    secid: str
+    effective: date
+    new_shares: int
+    old_shares: int
+    known: datetime | None = None
+    lot_after: int | None = None
+
+    def __post_init__(self):
+        if (type(self.new_shares) is not int or type(self.old_shares) is not int
+                or min(self.new_shares, self.old_shares) <= 0
+                or self.lot_after is not None and (type(self.lot_after) is not int or self.lot_after <= 0)
+                or self.known is not None and self.known.utcoffset() is None):
+            raise ValueError("Invalid split ratio, lot or publication timestamp")
 
 
 @dataclass(frozen=True, slots=True)
