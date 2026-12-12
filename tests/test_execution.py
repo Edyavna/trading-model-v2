@@ -19,7 +19,8 @@ def test_delay_and_liquidity_lot_rounding(sample):
     result = BacktestEngine(EngineConfig(execution=cfg), specs).run(Entry(), data)
     assert result.fills[0][1].reference == 105
     reduced = replace(data.bars[0], value_rub=67_500)
-    fill = ExecutionModel(cfg).market(reduced, specs["A"], 200, reduced.start)
+    fill = ExecutionModel(cfg).market(
+        reduced, specs["A"], 200, reduced.start, opening_turnover_rub=67_500)
     assert fill.qty == 10
     assert fill.notional <= reduced.value_rub * .02
 
@@ -31,10 +32,38 @@ def test_empty_minute_cancels_entry_and_delays_exit(sample):
     invalid = replace(bars[1], synthetic=True)
     cancelled = engine.run(Entry(), replace(data, bars=(bars[0], invalid, *bars[2:])))
     assert not cancelled.fills
-    invalid = replace(bars[2], volume=0)
+    invalid = replace(bars[2], synthetic=True)
     delayed = engine.run(Entry(), replace(data, bars=(*bars[:2], invalid, *bars[3:])))
-    assert delayed.fills[-1][1].reference == 107
-    assert delayed.counters["delayed_exits_count"] == 1
+    assert delayed.fills[-1][1].reference == 108
+    assert delayed.counters["delayed_exits_count"] == 2
+
+
+@pytest.mark.parametrize("qty", [10, 5000])
+def test_opening_fill_ignores_current_bar_turnover(sample, qty):
+    data, specs = sample
+    bar = data.bars[1]
+    model = ExecutionModel(ExecutionConfig())
+    assert model.market(bar, specs["A"], qty, data.bars[0].end) is None
+    fills = [
+        model.market(replace(bar, value_rub=turnover), specs["A"], qty,
+                     data.bars[0].end, sigma=.02, opening_turnover_rub=1_000_000)
+        for turnover in (0, 1_000_000, 10_000_000)
+    ]
+    assert fills[0] is not None
+    assert fills[0] == fills[1] == fills[2]
+
+
+def test_engine_opening_fill_uses_completed_bar(sample):
+    data, specs = sample
+    first, opening, *rest = data.bars
+    engine = BacktestEngine(EngineConfig(), specs)
+    baseline = engine.run(Entry(), data).fills[0][1]
+    changed = replace(opening, volume=0, value_rub=0)
+    result = engine.run(Entry(), replace(data, bars=(first, changed, *rest)))
+    assert result.fills[0][1] == baseline
+    thin = replace(first, value_rub=1)
+    result = engine.run(Entry(), replace(data, bars=(thin, opening, *rest)))
+    assert not result.fills
 
 
 @pytest.mark.parametrize(("open_price", "expected"), [(100, 95), (90, 90)])

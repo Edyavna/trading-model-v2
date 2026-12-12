@@ -2,6 +2,19 @@
   "coverage": "sample_only",
   "events": [
     {
+      "entity_id": "ROSN",
+      "secids": ["ROSN"],
+      "agm_approved_date": "2025-06-30",
+      "published_date": "2025-07-04",
+      "record_date": "2025-07-20",
+      "dividend_gross_rub": 14.68,
+      "source": "https://disclosure.1prime.ru/Portal/GetMessage.aspx?emId=7706107510&guid=%7BECD5A109-7082-41CD-A185-2E8E74C2687E%7D",
+      "meeting_kind": "annual",
+      "cum_div_date": "2025-07-17",
+      "ex_div_date": "2025-07-18",
+      "settlement_source": "https://www.tbank.ru/invest/stocks/ROSN/dividends/"
+    },
+    {
       "entity_id": "SBER",
       "secids": [
         "SBER",

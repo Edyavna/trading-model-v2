@@ -44,27 +44,32 @@ def main():
         raise SystemExit(f"T-Invest HTTP {error.code}") from None
     except (URLError, TimeoutError, ValueError, KeyError) as error:
         raise SystemExit(f"T-Invest unavailable: {type(error).__name__}") from None
-    iss_path = OUT / "bars_1m_checkpoints" / day[:7] / f"{args.ticker}.parquet"
-    iss = pl.read_parquet(iss_path).filter(pl.col("session_date") == args.date)
-    expected = {timestamp: (close, volume) for timestamp, close, volume in
-                iss.select("ts_utc", "close", "volume_shares").iter_rows()}
+    iss_path = OUT / "bars_1m" / day[:4] / f"{args.ticker}.parquet"
+    if not iss_path.is_file():
+        iss_path = OUT / "bars_1m_checkpoints" / day[:7] / f"{args.ticker}.parquet"
+    iss = pl.scan_parquet(iss_path).filter(pl.col("session_date") == args.date).collect()
+    fields = ("open", "high", "low", "close")
+    expected = {row[0]: row[1:] for row in iss.select("ts_utc", *fields, "volume_shares").iter_rows()}
     actual = {}
     for item in payload:
         timestamp = datetime.fromisoformat(item["time"])
         if timestamp.astimezone(MOSCOW).date() != args.date or timestamp in actual:
             raise ValueError("Invalid date or duplicate in T-Invest")
         if item["isComplete"]:
-            close = float(item["close"]["units"]) + item["close"]["nano"] / 1e9
-            actual[timestamp] = close, int(item["volume"]) * args.lot_size
+            prices = tuple(float(item[name]["units"]) + item[name]["nano"] / 1e9 for name in fields)
+            actual[timestamp] = (*prices, int(item["volume"]) * args.lot_size)
     overlap = expected.keys() & actual.keys()
-    price_errors = [abs(expected[key][0] - actual[key][0]) for key in overlap]
+    price_errors = [abs(expected[key][3] - actual[key][3]) for key in overlap]
     median = round(statistics.median(price_errors), 9) if price_errors else None
-    volume_differences = sum(expected[key][1] != actual[key][1] for key in overlap)
+    ohlc_differences = sum(any(abs(a - b) > 1e-8 for a, b in
+                              zip(expected[key][:4], actual[key][:4], strict=True)) for key in overlap)
+    volume_differences = sum(expected[key][4] != actual[key][4] for key in overlap)
     print(json.dumps(dict(date=day, ticker=args.ticker, overlap=len(overlap),
                           iss_only=len(expected.keys() - actual.keys()),
                           tinvest_only=len(actual.keys() - expected.keys()),
-                          median_close_error=median, volume_mismatches=volume_differences)))
-    return int(median != 0 or volume_differences != 0)
+                          median_close_error=median, ohlc_mismatches=ohlc_differences,
+                          volume_mismatches=volume_differences)))
+    return int(not overlap or expected.keys() != actual.keys() or ohlc_differences or volume_differences)
 
 
 if __name__ == "__main__":

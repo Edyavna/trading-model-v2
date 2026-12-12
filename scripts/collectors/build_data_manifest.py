@@ -19,6 +19,7 @@ DAILY = {**dict.fromkeys(("stocks_daily", "universe_pit", "indices_daily", "risk
          **dict.fromkeys(("forts_daily", "forts_contracts", "commodities_rub_daily"), FORTS),
          **dict.fromkeys(("stocks_daily_adjusted", "dividends_reconciled", "dividends_unresolved"), ACTIONS),
          "futoi_daily": ("download_futoi_daily.py",),
+         "lqdt_daily": ("download_lqdt_daily.py --ca-file <MOEX_CA>",),
          "dividends": (ACTIONS[0],),
          "dividend_candidates": (ACTIONS[1],),
          "dividend_candidates_annual": (ACTIONS[2],),

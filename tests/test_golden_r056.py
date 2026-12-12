@@ -11,8 +11,10 @@ def test_flat_cashflow_compatibility_fixture(sample):
     model = ExecutionModel(ExecutionConfig(commission_bps=25, fixed_half_spread_bps=0, impact_coeff=0))
     opening, closing = data.bars[0], data.bars[-1]
     book.start_day(opening.start.date(), 0.)
-    book.apply(model.market(opening, instruments["A"], 100, opening.start))
-    book.apply(model.market(closing, instruments["A"], -100, opening.start))
+    book.apply(model.market(opening, instruments["A"], 100, opening.start,
+                           opening_turnover_rub=10_000_000))
+    book.apply(model.market(closing, instruments["A"], -100, opening.start,
+                           opening_turnover_rub=10_000_000))
     expected = 1_000_000 + 100 * (110 - 100) - .0025 * 100 * (110 + 100)
     assert book.equity() == pytest.approx(expected, abs=1e-8)
 

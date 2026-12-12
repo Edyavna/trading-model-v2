@@ -12,8 +12,8 @@ import polars as pl
 from download_moex_daily_universe import END, ROOT, START, context
 
 BASE = "https://apim.moex.com/iss"
-PRODUCTS = {"obstats": ("datashop/algopack/eq/obstats/SBER", "SBER", "secid"),
-            "tradestats": ("datashop/algopack/eq/tradestats/SBER", "SBER", "secid"),
+PRODUCTS = {"obstats": ("datashop/algopack/eq/obstats", "SBER", "secid"),
+            "tradestats": ("datashop/algopack/eq/tradestats", "SBER", "secid"),
             "futoi": ("analyticalproducts/futoi/securities/Si", "Si", "ticker")}
 
 
@@ -32,7 +32,7 @@ def collect(opener, base, product, endpoint, ticker, ticker_key, day, headers):
         request = Request(f"{base}/{endpoint}.json?{urlencode(params)}", headers=headers)
         with opener.open(request, timeout=15) as response:
             payload = json.load(response)
-        block = payload.get(product)
+        block = payload.get("futoi" if product == "futoi" else "data")
         if block is None:
             blocks = [value for value in payload.values() if "columns" in value and "data" in value]
             if len(blocks) != 1:
@@ -91,8 +91,9 @@ def main():
         if args.public_futoi and product != "futoi":
             continue
         ticker = args.future if product == "futoi" else args.equity
+        endpoint = endpoint.removesuffix(f"/{default_ticker}") + f"/{ticker}"
         try:
-            rows = collect(opener, base, product, endpoint.removesuffix(default_ticker) + ticker,
+            rows = collect(opener, base, product, endpoint,
                            ticker, key, day, headers)
             statuses[product] = {"rows": rows, "status": "ok" if rows else "empty"}
         except HTTPError as error:

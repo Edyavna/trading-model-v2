@@ -69,7 +69,7 @@ class BacktestEngine:
         dividends = defaultdict(list)
         for event in dataset.dividends:
             dividends[event.ex_date].append(event)
-        book = _Simulation(self, ledger, events)
+        book = _Simulation(self, ledger, events, index)
         for number, (ts, group) in enumerate(groupby(timeline, key=lambda bar: bar.end)):
             bars = {bar.secid: bar for bar in group}
             start = min(bar.start for bar in bars.values())
@@ -81,7 +81,7 @@ class BacktestEngine:
                                  [event for event in dividends[day] if event.known <= start])
             book.apply_events(start, number)
             for ticker, bar in bars.items():
-                if ledger.quantity(ticker) and bar.tradable and bar.start == start:
+                if ledger.quantity(ticker) and not bar.synthetic and bar.start == start:
                     ledger.marks[ticker] = bar.open
             book.execute_pending(number, bars, index)
             worst = book.mark_and_exit(number, bars)
@@ -106,8 +106,9 @@ class BacktestEngine:
 
 
 class _Simulation:
-    def __init__(self, engine, ledger, events):
+    def __init__(self, engine, ledger, events, index):
         self.engine, self.ledger = engine, ledger
+        self.index = index
         self.events = iter(events)
         self.next_event = next(self.events, None)
         self.pending = {}
@@ -176,9 +177,18 @@ class _Simulation:
     def fill_bar(self, bar, qty, signal_ts, reason, reference=None, at=None):
         ticker = bar.secid
         spec = self.engine.instruments[ticker]
+        turnover = 0.
+        sigma = self.sigma.get(ticker, 0.)
+        if at is None or at == bar.start:
+            history = PointInTimeMarketView(self.index, bar.start).bars(ticker)
+            if history and history[-1].tradable:
+                previous = history[-1]
+                turnover = previous.value_rub
+                sigma = (previous.high - previous.low) / previous.open
         return self.engine.execution.market(
             bar, spec, qty, signal_ts, reason=reason, reference=reference,
-            sigma=self.sigma.get(ticker, 0.), used_rub=self.used.get(ticker, 0.), at=at)
+            sigma=sigma, used_rub=self.used.get(ticker, 0.), at=at,
+            opening_turnover_rub=turnover)
 
     def book_fill(self, fill, bar, requested):
         self.record(fill, bar.end)
@@ -222,7 +232,7 @@ class _Simulation:
             if not qty or ticker in self.delisted:
                 self.pending.pop(ticker)
                 continue
-            if bar is None or not bar.tradable or bar.start < order.ts:
+            if bar is None or bar.synthetic or bar.start < order.ts:
                 self.counters["delayed_exits_count" if closing else "skipped_entries"] += 1
                 if not closing:
                     self.pending.pop(ticker)
@@ -256,10 +266,11 @@ class _Simulation:
         adverse = {}
         for ticker, position in sorted(ledger.positions.items()):
             bar = bars.get(ticker)
-            if bar is None or not bar.tradable:
+            if bar is None or bar.synthetic:
                 continue
             state = self.protection.get(ticker)
-            adverse[ticker] = bar.low if position.qty > 0 else bar.high
+            if bar.tradable:
+                adverse[ticker] = bar.low if position.qty > 0 else bar.high
             if state is None:
                 continue
             trigger = self.engine.execution.stop_or_take(
@@ -267,6 +278,10 @@ class _Simulation:
             if trigger is None:
                 continue
             reason, price, gap = trigger
+            if not gap and not bar.tradable:
+                continue
+            if gap:
+                adverse.setdefault(ticker, bar.open)
             fill = self.fill_bar(bar, -position.qty, state.signal_ts, reason, price,
                                  bar.start if gap else bar.end)
             if fill:

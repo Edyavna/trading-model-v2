@@ -83,7 +83,7 @@
     },
     {
       "path": "data/processed/stocks_daily_adjusted.parquet",
-      "sha256": "3e9d7326e8ffbcd8961980f7d9fedca4a38cbe85c99fbb5241f30ed41a34420d",
+      "sha256": "64645439f4d49b8de54b52a68c3745d408b13284be8a2f29ce072a0af1ae78d6",
       "kind": "daily_or_reference",
       "rows": 323271,
       "commands": [
@@ -95,9 +95,9 @@
     },
     {
       "path": "data/processed/dividends_reconciled.parquet",
-      "sha256": "00b9a892011a7cfda36ab3caab68c21df03cd56f340b276c0a7cf227e3307ae9",
+      "sha256": "7eff92b5741aec04c9187a771e32d5f66b50ad7522499a0771e4bb361a35951a",
       "kind": "daily_or_reference",
-      "rows": 225,
+      "rows": 315,
       "commands": [
         "uv run --locked python scripts/collectors/build_verified_dividends.py",
         "uv run --locked python scripts/collectors/download_public_dividends.py",
@@ -107,9 +107,9 @@
     },
     {
       "path": "data/processed/dividends_unresolved.parquet",
-      "sha256": "82221df7f757c2486c67a54f86d46f1a9ff893cb1a80b9e706dd1268bee7af5c",
+      "sha256": "5b9504bb3ef40ed8d2e86425f4eedc4d7698447aacf62af3d841da8f5951b61e",
       "kind": "daily_or_reference",
-      "rows": 95,
+      "rows": 25,
       "commands": [
         "uv run --locked python scripts/collectors/build_verified_dividends.py",
         "uv run --locked python scripts/collectors/download_public_dividends.py",
@@ -128,9 +128,9 @@
     },
     {
       "path": "data/processed/dividends.parquet",
-      "sha256": "4ec43606f8e3f203f4e6c522f8a7ae606f89e896f2eefa762c168680f26e00a4",
+      "sha256": "cfca169c2dea0d0850e2083c1375ee54a7ac0fa56fd650d054171f5e2884bc48",
       "kind": "daily_or_reference",
-      "rows": 19,
+      "rows": 20,
       "commands": [
         "uv run --locked python scripts/collectors/build_verified_dividends.py"
       ]
@@ -160,6 +160,15 @@
       "rows": 2850,
       "commands": [
         "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA>"
+      ]
+    },
+    {
+      "path": "data/processed/lqdt_daily.parquet",
+      "sha256": "5cc535ca60900e9659eb0c3fbd2bbdf531b9c8f711d0914d82d28825d76adf28",
+      "kind": "daily_or_reference",
+      "rows": 1271,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_lqdt_daily.py --ca-file <MOEX_CA>"
       ]
     },
     {

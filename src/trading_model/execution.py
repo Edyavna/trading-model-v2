@@ -63,22 +63,25 @@ class ExecutionModel:
         return base * (2 if (time.hour == 10 and time.minute < 15) or time.hour >= 19 else 1)
 
     def market(self, bar, instrument, qty, signal_ts, *, reason="signal", reference=None,
-               sigma=0., used_rub=0., at=None):
-        if not qty or not bar.tradable:
+               sigma=0., used_rub=0., at=None, opening_turnover_rub=0.):
+        at = bar.start if at is None else at
+        at_open = at == bar.start
+        turnover = opening_turnover_rub if at_open else bar.value_rub
+        if not qty or bar.synthetic or turnover <= 0 or (not at_open and not bar.tradable):
             return None
         cfg = self.config
         reference = bar.open if reference is None else reference
         side = 1 if qty > 0 else -1
         calibration = self.calibration(bar, side)
         unit = reference * instrument.multiplier
-        cap = cfg.max_participation_rate * bar.value_rub - used_rub
+        cap = cfg.max_participation_rate * turnover - used_rub
         if calibration:
             cap = min(cap, calibration["max_order_rub_l2"] - used_rub)
         requested_lots = abs(qty) // instrument.lot
         actual = min(requested_lots, max(0, floor(cap / (unit * instrument.lot))))
         while actual > 0:
             filled = actual * instrument.lot
-            participation = filled * unit / bar.value_rub
+            participation = filled * unit / turnover
             adjustment = cfg.spread_multiplier * (
                 self.spread(bar, calibration) / 10_000 + cfg.impact_coeff * sigma * sqrt(participation))
             adjustment += cfg.extra_bps / 10_000
@@ -87,7 +90,7 @@ class ExecutionModel:
                 raise ValueError("Execution cost exceeds price")
             notional = filled * price * instrument.multiplier
             if notional <= cap + 1e-8:
-                return Fill(at or bar.start, signal_ts, bar.secid, side * filled, price, reference,
+                return Fill(at, signal_ts, bar.secid, side * filled, price, reference,
                             notional * cfg.commission_bps / 10_000, notional, reason)
             actual = min(actual - 1, floor(cap / (price * instrument.multiplier * instrument.lot)))
         return None
