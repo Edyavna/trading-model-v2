@@ -1,8 +1,11 @@
 """Deterministic event loop shared by development backtests."""
 from collections import defaultdict
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from itertools import groupby
+from math import floor
+from numbers import Integral
 
 from .accounting import AccountingConfig, PortfolioLedger
 from .allocator import AllocationConfig, PortfolioAllocator
@@ -16,6 +19,12 @@ class EngineConfig:
     accounting: AccountingConfig = AccountingConfig()
     execution: ExecutionConfig = ExecutionConfig()
     allocation: AllocationConfig = AllocationConfig()
+
+
+@dataclass(frozen=True)
+class TargetRebalance:
+    signal_ts: datetime
+    quantities: Mapping[str, int]
 
 
 @dataclass(frozen=True)
@@ -58,6 +67,25 @@ class BacktestEngine:
         self.allocator = PortfolioAllocator(config.allocation)
 
     def run(self, strategy, dataset):
+        return self._run(strategy, dataset, {})
+
+    def run_target_rebalances(self, dataset, rebalances: Mapping[datetime, TargetRebalance]):
+        """Execute explicit long-only spot targets on named completed bars.
+
+        This mode uses the observed close and completed-bar turnover. It models
+        neither an order placed at the open nor a claim on opening liquidity.
+        """
+        for ts, rebalance in rebalances.items():
+            if ts.utcoffset() is None or rebalance.signal_ts.utcoffset() is None or rebalance.signal_ts >= ts:
+                raise ValueError("Target decision must precede its timezone-aware execution timestamp")
+            for ticker, target in rebalance.quantities.items():
+                spec = self.instruments.get(ticker)
+                if (spec is None or spec.futures or not isinstance(target, Integral)
+                        or isinstance(target, bool) or target < 0 or target % spec.lot):
+                    raise ValueError(f"Invalid long-only spot target for {ticker}: {target}")
+        return self._run(None, dataset, rebalances)
+
+    def _run(self, strategy, dataset, rebalances):
         ledger = PortfolioLedger(self.config.accounting, self.instruments)
         timeline = dataset.bars if dataset._ordered_bars else sorted(
             dataset.bars, key=lambda bar: (bar.end, bar.secid))
@@ -70,6 +98,7 @@ class BacktestEngine:
         for event in dataset.dividends:
             dividends[event.ex_date].append(event)
         book = _Simulation(self, ledger, events, index)
+        remaining_rebalances = set(rebalances)
         for number, (ts, group) in enumerate(groupby(timeline, key=lambda bar: bar.end)):
             bars = {bar.secid: bar for bar in group}
             start = min(bar.start for bar in bars.values())
@@ -86,17 +115,24 @@ class BacktestEngine:
             book.execute_pending(number, bars, index)
             worst = book.mark_and_exit(number, bars)
             book.apply_events(ts, number)
-            ctx = PointInTimeMarketView(index, ts)
-            signals = sorted(strategy.on_bar(ctx), key=lambda row: (-abs(row.score), row.secid, row.side))
-            book.signals.extend((ts, signal) for signal in signals)
-            for order in self.allocator.orders(ctx, signals, ledger, self.instruments, book.pending):
-                if order.signal.secid not in book.delisted:
-                    book.pending[order.signal.secid] = number + self.config.execution.signal_delay_bars, order
+            if ts in rebalances:
+                rebalance = rebalances[ts]
+                book.execute_targets(rebalance, bars, index)
+                remaining_rebalances.remove(ts)
+            if strategy is not None:
+                ctx = PointInTimeMarketView(index, ts)
+                signals = sorted(strategy.on_bar(ctx), key=lambda row: (-abs(row.score), row.secid, row.side))
+                book.signals.extend((ts, signal) for signal in signals)
+                for order in self.allocator.orders(ctx, signals, ledger, self.instruments, book.pending):
+                    if order.signal.secid not in book.delisted:
+                        book.pending[order.signal.secid] = number + self.config.execution.signal_delay_bars, order
             gross, net = book.exposures()
             close = ledger.equity()
             book.equity.append(EquityPoint(ts, close, min(close, worst), ledger.benchmark,
                                            ledger.taxed_benchmark - ledger.tax_for(ledger.benchmark_taxable),
                                            close - ledger.tax_due(), ledger.cash_rub, ledger.lqdt_rub, gross, net))
+        if remaining_rebalances:
+            book.counters["missing_target_rebalances"] = len(remaining_rebalances)
         counters = dict(book.counters, margin_shortfall_rub=ledger.margin_shortfall_rub,
                         borrow_rub=ledger.accrued_borrow_rub, interest_rub=ledger.accrued_rf_rub,
                         dividends_rub=ledger.total_dividends_rub, fees_rub=ledger.total_fees_rub,
@@ -259,6 +295,38 @@ class _Simulation:
             elif not self.ledger.quantity(ticker):
                 self.pending.pop(ticker)
                 self.protection.pop(ticker, None)
+
+    def execute_targets(self, rebalance, bars, index):
+        deltas = [(target - self.ledger.quantity(ticker), ticker)
+                  for ticker, target in rebalance.quantities.items()]
+        for qty, ticker in sorted(deltas, key=lambda row: (row[0] > 0, row[1])):
+            if not qty:
+                continue
+            bar = bars.get(ticker)
+            if (bar is None or not bar.tradable or ticker in self.delisted
+                    or rebalance.signal_ts > bar.start):
+                self.counters["unavailable_target_orders"] += 1
+                continue
+            ctx = PointInTimeMarketView(index, rebalance.signal_ts)
+            if qty > 0 and ticker not in ctx.universe():
+                self.counters["universe_rejections"] += 1
+                continue
+            fill = self.fill_bar(bar, qty, rebalance.signal_ts, "target_rebalance",
+                                 reference=bar.close, at=bar.end)
+            if fill is None:
+                self.counters["unfilled_target_orders"] += 1
+                continue
+            if qty > 0 and not self.ledger.can_open(fill):
+                spec = self.engine.instruments[ticker]
+                unit_cost = (fill.notional + fill.commission) / abs(fill.qty)
+                affordable = floor(self.ledger.cash_rub / (unit_cost * spec.lot)) * spec.lot
+                fill = self.fill_bar(bar, min(qty, max(0, affordable)), rebalance.signal_ts,
+                                     "target_rebalance", reference=bar.close, at=bar.end)
+            if fill is None or (qty > 0 and not self.within_exposure(fill, ctx)):
+                self.counters["capital_rejections"] += 1
+                continue
+            self.book_fill(fill, bar, qty)
+            self.ledger.marks[ticker] = bar.close
 
     def mark_and_exit(self, number, bars):
         ledger = self.ledger

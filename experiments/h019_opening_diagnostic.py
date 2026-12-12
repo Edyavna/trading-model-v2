@@ -1,8 +1,8 @@
-"""Paired H-019 diagnostic on the frozen development calendar."""
-import hashlib
+"""Run an isolated H-019 opening-input and ledger diagnostic on one Dev session."""
+import argparse
 import json
 from collections import defaultdict
-from datetime import datetime
+from datetime import date, datetime, time
 from functools import reduce
 from math import ceil, floor, gcd
 from pathlib import Path
@@ -10,222 +10,131 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-from trading_model.execution import ExecutionConfig, ExecutionModel
-from trading_model.types import MOSCOW, Bar, Instrument
+from trading_model.accounting import AccountingConfig
+from trading_model.allocator import AllocationConfig
+from trading_model.data_view import Dataset, _safe_parquet
+from trading_model.engine import BacktestEngine, EngineConfig, TargetRebalance
+from trading_model.execution import ExecutionConfig
+from trading_model.metrics import daily_rows, paired_bootstrap_interval
+from trading_model.opening import MAX_PRICE_RATIO, checked_opening_bars
+from trading_model.types import MOSCOW, Instrument, Universe
 
 ROOT = Path("data/processed")
 CAPITAL = 1_000_000
-REPORT_DIR = Path("artifacts/diagnostics/h019-opening-diagnostic")
+FIRST_SESSION = "2022-08-26"
+LAST_SESSION = "2025-12-30"
 
 
-def load(name):
-    return pl.read_parquet(ROOT / f"{name}.parquet")
+def load_daily(name):
+    return _safe_parquet(ROOT / f"{name}.parquet").collect()
 
 
-def prepare():
-    index = load("indices_daily").filter(pl.col("secid") == "MCFTR").sort("tradedate")
-    days = index["tradedate"].to_list()
-    start = days.index("2022-08-26")
-    dates = days[start:]
-    scheduled = days[start::10]
-    signals = {day: days[days.index(day) - 1] for day in scheduled}
-    lookbacks = {day: days[days.index(day) - 61] for day in scheduled}
-    snapshots = defaultdict(list)
-    for row in load("universe_pit").iter_rows(named=True):
-        snapshots[row["effective_date"]].append(row)
-    raw = {(s, d): (c, v) for s, d, c, v in
-           load("stocks_daily").select("secid", "tradedate", "close", "value").iter_rows()}
-    adjusted = {(s, d): c for s, d, c in
-                load("stocks_daily_adjusted").select("secid", "tradedate", "close").iter_rows()}
-    actions = json.loads(Path("configs/equity_action_evidence.json").read_text(encoding="utf-8"))
-    splits = {(row["secid"], row["date"]): row["new_per_old"] for row in actions["splits"]}
-    ranks = {}
-    for day, signal in signals.items():
-        snapshot = snapshots[max(date for date in snapshots if date <= signal)]
-        scores = []
-        for row in snapshot:
-            ticker = row["secid"]
-            recent = adjusted.get((ticker, signal)) or 0
-            old = adjusted.get((ticker, lookbacks[day])) or 0
-            if row["asof"] <= signal and recent > 0 and old > 0:
-                scores.append((1 - recent / old, ticker))
-        ranks[day] = [ticker for _, ticker in sorted(scores)]
-    tickers = sorted({ticker for ranking in ranks.values() for ticker in ranking})
-    minutes = {}
-    needed = set(scheduled) | set(signals.values())
-    for year in sorted({day[:4] for day in needed}):
-        for ticker in tickers:
+def prepare(session):
+    day = session.isoformat()
+    if not FIRST_SESSION <= day <= LAST_SESSION:
+        raise ValueError("H-019 diagnostic requires a session inside its frozen Dev window")
+    calendar = (load_daily("indices_daily").filter(pl.col("secid") == "MCFTR")
+                .sort("tradedate")["tradedate"].to_list())
+    if day not in calendar[calendar.index(FIRST_SESSION)::10]:
+        raise ValueError("H-019 diagnostic requires a scheduled rebalance session")
+    index = calendar.index(day)
+    signal, lookback = calendar[index - 1], calendar[index - 61]
+    signal_ts = datetime.combine(date.fromisoformat(signal), time(23, 59), MOSCOW)
+    snapshots = load_daily("universe_pit").filter(
+        pl.col("effective_date") <= signal, pl.col("asof") <= signal)
+    snapshot = snapshots.filter(pl.col("effective_date") == snapshots["effective_date"].max())
+    tickers = snapshot["secid"].to_list()
+    adjusted = (load_daily("stocks_daily_adjusted")
+                .filter(pl.col("secid").is_in(tickers), pl.col("tradedate").is_in([signal, lookback])))
+    closes = {(ticker, at): close for ticker, at, close in
+              adjusted.select("secid", "tradedate", "close").iter_rows()}
+    ranks = []
+    for ticker in tickers:
+        recent, old = closes.get((ticker, signal)), closes.get((ticker, lookback))
+        if recent and old and recent > 0 and old > 0:
+            ranks.append((1 - recent / old, ticker))
+    ranking = [ticker for _, ticker in sorted(ranks)]
+    raw = load_daily("stocks_daily").filter(
+        pl.col("tradedate") == signal, pl.col("secid").is_in(ranking))
+    references = dict(raw.select("secid", "close").iter_rows())
+
+    minutes = []
+    proxy_lots = {}
+    for ticker in ranking:
+        for year in sorted({signal[:4], day[:4]}):
             path = ROOT / "bars_1m" / year / f"{ticker}.parquet"
-            if not path.exists():
+            if not path.is_file():
                 continue
-            rows = (
-                pl.scan_parquet(path)
-                .with_columns(pl.col("session_date").cast(pl.String).alias("day"))
-                .filter(pl.col("day").is_in(needed), ~pl.col("is_synthesized"),
-                        pl.col("volume_shares") > 0,
-                        pl.col("session_phase").is_in(["main", "open_auction"]))
-                .select("day", "ts_utc", "session_phase", "open", "volume_shares")
-                .sort("ts_utc").collect()
-            )
-            for (day,), group in rows.group_by("day"):
-                sizes = group.filter(pl.col("session_phase") == "main")["volume_shares"]
-                minutes[ticker, day] = group["open"][0], reduce(gcd, sizes, 0)
-    return dates, signals, ranks, raw, adjusted, minutes, splits, index["close"][-1] / index["open"][start]
+            rows = (_safe_parquet(path).with_columns(pl.col("session_date").cast(pl.String).alias("day"))
+                    .filter(pl.col("day").is_in([day, signal])).collect())
+            if year == signal[:4]:
+                sizes = rows.filter(pl.col("day") == signal, ~pl.col("is_synthesized"),
+                                    pl.col("session_phase") == "main",
+                                    pl.col("volume_shares") > 0)["volume_shares"]
+                proxy_lots[ticker] = reduce(gcd, sizes, 0)
+            minutes.append(rows.filter(pl.col("day") == day))
+    if not minutes:
+        raise ValueError("No opening-minute inputs for this session")
+    bars, rejected = checked_opening_bars(pl.concat(minutes), references)
+    if not bars:
+        raise ValueError(f"No compatible opening prices for {day}: {rejected}")
+    return signal_ts, ranking, references, proxy_lots, bars, rejected
 
 
-def simulate(inputs, candidate, stress=False, unit_lot=False):
-    dates, signals, ranks, raw, adjusted, minutes, splits, _ = inputs
-    model = ExecutionModel(ExecutionConfig(
-        commission_bps=6 if stress else 4, fixed_half_spread_bps=16 if stress else 8))
-    positions = {}
-    marks = {}
-    cash = CAPITAL
-    turnover = commission = spread = 0.
-    skips = defaultdict(int)
-    skip_rub = defaultdict(float)
-    timeline = []
-    fills = skipped_rebalances = 0
-    for day in dates:
-        if day in signals:
-            signal = signals[day]
-            ranking = ranks[day]
-            selected = set(ranking[:ceil(len(ranking) / 5)] if candidate else ranking)
-            weight = (cash + sum(qty * marks[ticker] for ticker, qty in positions.items()))
-            weight /= max(len(selected), 1)
-            orders = []
-            fills_before = fills
-            timestamp = datetime.fromisoformat(day).replace(hour=10, tzinfo=MOSCOW)
-            decision = datetime.fromisoformat(signal).replace(hour=23, minute=59, tzinfo=MOSCOW)
-            for ticker in sorted(selected | positions.keys()):
-                prev = raw.get((ticker, signal))
-                prior_adjusted = adjusted.get((ticker, signal))
-                prior = minutes.get((ticker, signal))
-                today = minutes.get((ticker, day))
-                estimate = weight if ticker in selected else positions[ticker] * marks[ticker]
-                if not prev or not prev[0] or not prior_adjusted or not prior or not prior[1] or not today:
-                    skips["missing_market_input"] += 1
-                    skip_rub["missing_market_input"] += estimate
-                    continue
-                lot = 1 if unit_lot else prior[1]
-                split = splits.get((ticker, day), 1)
-                factor = prior_adjusted / prev[0] * split
-                current = positions.get(ticker, 0.) * factor
-                target = floor(weight * split / prev[0] / lot) * lot if ticker in selected else 0
-                delta = target - current
-                lots = floor(abs(delta) / lot + 1e-9)
-                if lots:
-                    orders.append((delta > 0, ticker, lots * lot, lot, factor, today[0], prev[1]))
-            for buying, ticker, requested, lot, factor, opening, liquidity in sorted(orders):
-                qty = requested
-                if buying:
-                    cfg = model.config
-                    all_in = opening * (1 + cfg.fixed_half_spread_bps / 10_000)
-                    all_in *= 1 + cfg.commission_bps / 10_000
-                    qty = min(qty, floor(max(0., cash) / all_in / lot) * lot)
-                bar = Bar(ticker, timestamp, timestamp.replace(hour=11),
-                          opening, opening, opening, opening, 0, 0.)
-                fill = model.market(bar, Instrument(lot), qty if buying else -qty, decision,
-                                    opening_turnover_rub=liquidity or 0.)
-                executed = abs(fill.qty) if fill else 0
-                for reason, unfilled in (("cash_limit", requested - qty),
-                                        ("participation_limit", qty - executed)):
-                    if unfilled:
-                        skips[reason] += 1
-                        skip_rub[reason] += unfilled * opening
-                if fill:
-                    if fill.qty % lot or abs(fill.qty) > qty:
-                        raise AssertionError("Fill exceeds requested quantity or breaks lot size")
-                    cash -= fill.qty * fill.price + fill.commission
-                    positions[ticker] = positions.get(ticker, 0.) + fill.qty / factor
-                    if positions[ticker] < -1e-10:
-                        raise AssertionError("Sale exceeds position")
-                    if abs(positions[ticker]) < 1e-10:
-                        del positions[ticker]
-                    marks[ticker] = opening * factor
-                    turnover += fill.notional
-                    commission += fill.commission
-                    spread += executed * abs(fill.price - opening)
-                    fills += 1
-            skipped_rebalances += fills == fills_before
-        for ticker in positions:
-            closing = adjusted.get((ticker, day))
-            if closing and closing > 0:
-                marks[ticker] = closing
-        timeline.append(cash + sum(qty * marks[ticker] for ticker, qty in positions.items()))
-        if cash < -1e-6:
-            raise AssertionError("Invalid portfolio state")
-    return np.array(timeline), dict(fills=fills, no_fill_rebalances=skipped_rebalances,
-                                    turnover_rub=turnover, commission_rub=commission,
-                                    spread_rub=spread, skips=dict(skips), skip_rub=dict(skip_rub),
-                                    ending_positions=len(positions))
+def run_side(inputs, selected, lots, stress):
+    signal_ts, ranking, references, _, bars, _ = inputs
+    by_end = defaultdict(dict)
+    specs = {}
+    weight = CAPITAL / max(len(selected), 1)
+    for bar in bars:
+        ticker = bar.secid
+        lot = lots.get(ticker, 0)
+        if ticker in selected and lot:
+            specs[ticker] = Instrument(lot)
+            by_end[bar.end][ticker] = floor(weight / references[ticker] / lot) * lot
+    # Retain identical valuation timestamps on both sides, including cash-only cases.
+    dataset = Dataset(tuple(bars), (Universe(signal_ts.date(), signal_ts, tuple(ranking)),))
+    config = EngineConfig(
+        accounting=AccountingConfig(target_aum_rub=CAPITAL, dividend_tax=0., apply_income_tax=False),
+        allocation=AllocationConfig(max_sector_exposure=1.),
+        execution=ExecutionConfig(commission_bps=6 if stress else 4,
+                                  fixed_half_spread_bps=16 if stress else 8, impact_coeff=0.),
+    )
+    rebalances = {ts: TargetRebalance(signal_ts, quantities) for ts, quantities in by_end.items()}
+    result = BacktestEngine(config, specs).run_target_rebalances(dataset, rebalances)
+    returns = np.asarray([row["equity"] for row in daily_rows(result)]) / CAPITAL - 1
+    marks = {bar.secid: bar for bar in bars}
+    fills = [{"ticker": fill.secid, "bar_start": marks[fill.secid].start.isoformat(),
+              "bar_end": fill.ts.isoformat(), "quantity": fill.qty, "price": fill.price}
+             for _, fill, _ in result.fills]
+    return returns, {"fills": fills, "ending_positions": result.unresolved, "counters": result.counters}
 
 
-def compare(inputs, stress=False, unit_lot=False):
-    candidate, candidate_stats = simulate(inputs, True, stress, unit_lot)
-    control, control_stats = simulate(inputs, False, stress, unit_lot)
-    dates = np.array(inputs[0])
-    years = np.array([day[:4] for day in dates])
-    returns = np.diff(np.log(np.column_stack((candidate, control))), axis=0,
-                      prepend=np.log([[CAPITAL, CAPITAL]]))
-    totals = np.expm1(returns.sum(axis=0))
-    annual = {year: np.expm1(returns[years == year].sum(axis=0)).tolist()
-              for year in sorted(set(years))}
-    without = np.expm1(returns[years != "2023"].sum(axis=0))
-    intervals = {block: paired_bootstrap_interval(returns, block=block)
-                 for block in (10, 20, 40)}
-    worst_days = {name: {"date": str(dates[index]), "return": float(np.expm1(returns[index, column]))}
-                  for column, name in enumerate(("candidate", "control"))
-                  for index in [int(np.argmin(returns[:, column]))]}
-    return dict(candidate_return=totals[0], control_return=totals[1], worst_days=worst_days,
-                difference=totals[0] - totals[1], interval=intervals[20],
-                intervals_by_block=intervals,
-                annual=annual, without_2023=without[0] - without[1],
-                candidate=candidate_stats, control=control_stats)
-
-
-def paired_bootstrap_interval(returns, *, seed=19, repetitions=10_000, block=20):
-    """Return a paired stationary-bootstrap interval for candidate minus control."""
-    rng = np.random.default_rng(seed)
-    n = len(returns)
-    positions = rng.integers(n, size=repetitions)
-    totals = np.zeros((repetitions, 2))
-    for _ in range(n):
-        totals += returns[positions]
-        reset = rng.random(repetitions) < 1 / block
-        positions = (positions + 1) % n
-        positions[reset] = rng.integers(n, size=int(reset.sum()))
-    differences = np.exp(totals[:, 0]) - np.exp(totals[:, 1])
-    return np.quantile(differences, [.025, .975]).tolist()
-
-
-def write_report(result):
-    REPORT_DIR.mkdir(parents=True, exist_ok=True)
-    files = {}
-    for name in ("stocks_daily.parquet", "stocks_daily_adjusted.parquet",
-                 "universe_pit.parquet", "indices_daily.parquet"):
-        digest = hashlib.sha256((ROOT / name).read_bytes()).hexdigest()
-        files[name] = digest
-    result["protocol"] = {
-        "run_id": "h019-opening-diagnostic-20261212",
-        "capital_rub": CAPITAL,
-        "rebalance_step_sessions": 10,
-        "signal_lookback_sessions": 60,
-        "bootstrap_seed": 19,
-        "bootstrap_repetitions": 10_000,
-        "bootstrap_block_sessions": 20,
-        "lot_source": "previous_main_session_volume_gcd",
-        "data_hashes": files,
-        "status": "diagnostic_only",
-    }
-    REPORT_DIR.joinpath("report.json").write_text(
-        json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+def diagnostic(session):
+    inputs = prepare(session)
+    _, ranking, _, proxy_lots, bars, rejected = inputs
+    selected = set(ranking[:ceil(len(ranking) / 5)])
+    result = {"session": session.isoformat(), "status": "isolated_completed_minute_diagnostic",
+              "economic_replay": "blocked_by_opening_execution_and_corporate_actions",
+              "max_price_ratio": MAX_PRICE_RATIO, "price_unit_rejections": rejected,
+              "missing_opening_minutes": sorted(set(ranking) - set(rejected) - {bar.secid for bar in bars}),
+              "missing_previous_session_lot_proxy": sorted(t for t in ranking if not proxy_lots.get(t))}
+    for label, lots, stress in (("estimated_lots", proxy_lots, False),
+                                ("estimated_lots_stress", proxy_lots, True),
+                                ("unit_lot", dict.fromkeys(ranking, 1), False)):
+        candidate, candidate_details = run_side(inputs, selected, lots, stress)
+        control, control_details = run_side(inputs, set(ranking), lots, stress)
+        result[label] = {"candidate": candidate_details, "control": control_details,
+                         "paired_interval": paired_bootstrap_interval(candidate, control)}
     return result
 
 
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--session", type=date.fromisoformat, default=date.fromisoformat(FIRST_SESSION))
+    args = parser.parse_args()
+    print(json.dumps(diagnostic(args.session), ensure_ascii=False, indent=2))
+
+
 if __name__ == "__main__":
-    inputs = prepare()
-    result = dict(sessions=len(inputs[0]), rebalances=len(inputs[1]),
-                          mcftr=inputs[-1] - 1, base=compare(inputs),
-                          stress=compare(inputs, stress=True),
-                          unit_lot=compare(inputs, unit_lot=True))
-    print(json.dumps(write_report(result), ensure_ascii=False, indent=2))
+    main()

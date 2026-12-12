@@ -72,9 +72,25 @@ def minimum_track_record(returns, benchmark_daily=0., probability=.90):
 
 def stationary_bootstrap(returns, *, seed=0, repetitions=1000, block=5):
     values = np.asarray(returns, dtype=float)
-    if len(values) < 4:
+    totals = _stationary_log_totals(values, seed, repetitions, block)
+    return np.quantile(np.expm1(totals), [.025, .975]).tolist() if totals is not None else None
+
+
+def paired_bootstrap_interval(candidate, control, *, seed=19, repetitions=10_000, block=20):
+    """95% interval of compounded return differences on shared resampled dates."""
+    candidate, control = np.asarray(candidate, dtype=float), np.asarray(control, dtype=float)
+    if candidate.ndim != 1 or candidate.shape != control.shape:
+        raise ValueError("Expected paired one-dimensional return series of equal length")
+    totals = _stationary_log_totals(np.column_stack((candidate, control)), seed, repetitions, block)
+    if totals is None:
         return None
-    if np.any(values <= -1) or block < 1 or repetitions < 10:
+    candidate_total, control_total = np.expm1(totals).T
+    return np.quantile(candidate_total - control_total, [.025, .975]).tolist()
+
+
+def _stationary_log_totals(values, seed, repetitions, block):
+    if (len(values) < 4 or not np.isfinite(values).all() or np.any(values <= -1)
+            or block < 1 or repetitions < 10):
         return None
     rng = np.random.default_rng(seed)
     n = len(values)
@@ -86,7 +102,7 @@ def stationary_bootstrap(returns, *, seed=0, repetitions=1000, block=5):
         positions = (positions + 1) % n
         positions[reset] = rng.integers(n, size=int(reset.sum()))
         totals += log_returns[positions]
-    return np.quantile(np.expm1(totals), [.025, .975]).tolist()
+    return totals
 
 
 def daily_rows(result):
