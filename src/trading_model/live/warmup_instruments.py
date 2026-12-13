@@ -6,7 +6,8 @@ from datetime import UTC, datetime, time, timedelta
 from pathlib import Path
 
 from .common import CACHE, atomic_json, finish, session_day
-from .tinvest_client import BrokerError, TInvest
+from .preflight import open_client, print_check
+from .tinvest_client import BrokerError
 
 CONFIG = Path("configs/live.json")
 
@@ -66,14 +67,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--probe", action="store_true")
     args = parser.parse_args()
-    with TInvest.from_env() as client:
-        if args.probe:
-            client.call("InstrumentsService/TradingSchedules", {
-                "exchange": "MOEX", "from": f"{session_day()}T00:00:00Z",
-                "to": f"{session_day() + timedelta(days=1)}T00:00:00Z",
-            })
-            print(f"Transport: {client.http_version}")
-            return finish(1)
+    if args.probe:
+        return print_check("public_l2", probe=True)
+    with open_client("public_l2") as client:
         snapshot = warmup(client, session_day())
     if not snapshot["is_trading_day"]:
         return finish(0, status="non_trading_day")

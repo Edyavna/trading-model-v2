@@ -10,6 +10,21 @@ from trading_model.stage1 import agm_coverage
 ROOT = Path(__file__).resolve().parents[2]
 
 
+def dividend_dates(event, dates):
+    record = event["record_date"]
+    pos = bisect_left(dates, record)
+    if "cum_div_date" in event or "ex_div_date" in event:
+        cum_date, ex_date = event.get("cum_div_date"), event.get("ex_div_date")
+        if (cum_date not in dates or ex_date not in dates
+                or not cum_date < ex_date <= record or not event.get("settlement_source")):
+            raise ValueError(f"Invalid verified settlement dates: {event['entity_id']}")
+        return cum_date, ex_date
+    settlement = 2 if record < "2023-07-31" else 1
+    if pos < settlement:
+        raise ValueError("Missing calendar before record date")
+    return dates[pos - settlement], dates[pos + 1 - settlement]
+
+
 def main():
     directory = ROOT / "data" / "processed"
     evidence = ROOT / "configs" / "verified_dividend_disclosures.json"
@@ -25,15 +40,11 @@ def main():
         record = item["record_date"]
         if not "2021-01-01" <= item["agm_approved_date"] <= item["published_date"] < record <= dates[-1]:
             raise ValueError(f"Invalid event dates: {item['entity_id']}")
-        pos = bisect_left(dates, record)
-        if pos < 2:
-            raise ValueError("Missing calendar before record date")
-        settlement = 2 if record < "2023-07-31" else 1
+        cum_date, ex_date = dividend_dates(item, dates)
         for ticker in tickers:
             output.append(dict(item, secid=ticker, currency="RUB", coverage="sample_only",
-                               cum_div_date=dates[pos - settlement],
-                               ex_div_date=dates[pos + 1 - settlement]))
-    frame = pl.DataFrame(output)
+                               cum_div_date=cum_date, ex_div_date=ex_date))
+    frame = pl.DataFrame(output, infer_schema_length=None)
     frame.write_parquet(directory / "dividends.parquet", compression="zstd")
     print(f"{frame.height} instrument rows; {agm_coverage(events)}")
 

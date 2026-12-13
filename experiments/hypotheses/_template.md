@@ -1,3 +1,9 @@
+---
+date: 2026-12-13
+date_kind: cataloged
+updated: 2026-12-13
+---
+
 # H-NNN. Название
 
 ## Status
@@ -22,6 +28,7 @@
 
 - Report: TODO
 - Lookahead: pending
+- PSR: TODO
 - DSR: TODO
 
 ## Critic Sign-Off

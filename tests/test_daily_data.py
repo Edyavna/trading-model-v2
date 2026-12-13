@@ -35,3 +35,20 @@ def test_commodity_index_compounds_gross_returns_without_filling_gaps():
     assert result[:2] == pytest.approx([110., 99.])
     assert result[2] is None
     assert result[3] == pytest.approx(100.98)
+
+
+def test_dividend_settlement_transition_and_verified_weekend_record():
+    builder = runpy.run_path(str(Path(__file__).parents[1] / "scripts" / "collectors"
+                                 / "build_verified_dividends.py"))
+    dividend_dates = builder["dividend_dates"]
+    july_2023 = ["2023-07-26", "2023-07-27", "2023-07-28", "2023-07-31"]
+    assert dividend_dates({"record_date": "2023-07-28"}, july_2023) == (
+        "2023-07-26", "2023-07-27")
+    assert dividend_dates({"record_date": "2023-07-31"}, july_2023) == (
+        "2023-07-28", "2023-07-31")
+    event = {"entity_id": "ROSN", "record_date": "2025-07-20", "cum_div_date": "2025-07-17",
+             "ex_div_date": "2025-07-18", "settlement_source": "broker"}
+    july_2025 = ["2025-07-17", "2025-07-18", "2025-07-21"]
+    assert dividend_dates(event, july_2025) == ("2025-07-17", "2025-07-18")
+    with pytest.raises(ValueError, match="Invalid verified settlement dates"):
+        dividend_dates(dict(event, settlement_source=None), july_2025)

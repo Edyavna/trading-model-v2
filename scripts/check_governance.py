@@ -1,14 +1,24 @@
 """Check preregistration, trial accounting, and evidence for promoted hypotheses."""
+
 import csv
 import math
 import re
 
 from sync_registry import FIELDS, ROOT, snapshot
 
-PREREGISTRATION = ("Hypothesis", "Control", "Data", "Availability", "Evaluation",
-                   "Costs", "Metrics", "Thresholds", "Trial budget")
+PREREGISTRATION = (
+    "Hypothesis",
+    "Control",
+    "Data",
+    "Availability",
+    "Evaluation",
+    "Costs",
+    "Metrics",
+    "Thresholds",
+    "Trial budget",
+)
 SIGN_OFF = ("Critic", "Review reference", "Verdict")
-PROMOTED = {"stage2_passed", "stage3_passed", "stage4_passed"}
+MIN_DSR = {"stage2_passed": 0.65, "stage3_passed": 0.90, "stage4_passed": 0.90}
 
 
 def fields_in(text, heading):
@@ -17,8 +27,10 @@ def fields_in(text, heading):
 
 
 def filled(fields, names):
-    return all(fields.get(name, "").strip().lower() not in {"", "todo", "tbd", "pending", "-"}
-               for name in names)
+    return all(
+        fields.get(name, "").strip().lower() not in {"", "todo", "tbd", "pending", "-"}
+        for name in names
+    )
 
 
 def check_card(text, recorded_trials):
@@ -29,27 +41,42 @@ def check_card(text, recorded_trials):
     trial_value = header.get("N_trials", "")
     if not trial_value.isdecimal() or int(trial_value) != recorded_trials:
         yield "N_trials does not match recorded evaluations"
-    if header.get("Status") not in PROMOTED:
+    minimum = MIN_DSR.get(header.get("Status"))
+    if minimum is None:
         return
     sign_off = fields_in(text, "Critic Sign-Off")
-    if (not filled(sign_off, SIGN_OFF) or sign_off.get("Verdict") != "pass"
-            or sign_off.get("Critic") == header.get("Maker") or not filled(header, ("Maker",))):
+    if (
+        not filled(sign_off, SIGN_OFF)
+        or sign_off.get("Verdict") != "pass"
+        or sign_off.get("Critic") == header.get("Maker")
+        or not filled(header, ("Maker",))
+    ):
         yield "missing independent Critic Sign-Off"
     gate = fields_in(text, "Validation")
+    if header["Status"] == "stage2_passed":
+        try:
+            psr = float(gate.get("PSR", "nan"))
+        except ValueError:
+            psr = math.nan
+        if not 0.90 <= psr <= 1:
+            yield "PSR must be in [0.90, 1.00] for stage2_passed"
     if gate.get("Lookahead") != "pass":
         yield "lookahead check must pass"
     try:
         dsr = float(gate.get("DSR", "nan"))
     except ValueError:
         dsr = math.nan
-    if not 0.90 <= dsr <= 1:
-        yield "DSR must be in [0.90, 1.00]"
+    if not minimum <= dsr <= 1:
+        yield f"DSR must be in [{minimum:.2f}, 1.00] for {header['Status']}"
 
 
 def main():
-    errors = []
+    from check_agent_guardrails import documents, files, safe_file
+
+    names = files(ROOT)
+    errors = list(documents(ROOT, names))
     try:
-        rows, _, _, _ = snapshot(ROOT)
+        rows, _, _ = snapshot(ROOT)
         registry = ROOT / "experiments" / "registry.csv"
         if registry.is_file():
             with registry.open(newline="", encoding="utf-8") as file:
@@ -57,7 +84,7 @@ def main():
                 expected = [{key: str(value) for key, value in row.items()} for row in rows]
                 if reader.fieldnames != list(FIELDS) or list(reader) != expected:
                     errors.append("registry.csv is inconsistent; run sync_registry.py")
-        elif rows:
+        elif rows != snapshot(ROOT, local=False)[0]:
             errors.append("registry.csv is missing; run sync_registry.py")
         counts = {}
         previous = 0
@@ -65,13 +92,12 @@ def main():
             hypothesis = row["hypothesis"]
             counts[hypothesis] = counts.get(hypothesis, 0) + row["n_trials"] - previous
             previous = row["n_trials"]
-        docs = [ROOT / "AGENTS.md", ROOT / "STATE.md", *ROOT.glob("docs/playbooks/*.md"),
-                *ROOT.glob("docs/adr/*.md"), *ROOT.glob("docs/roles/*.md"),
-                *ROOT.glob("experiments/hypotheses/*.md")]
-        for path in docs:
+        for path in (
+            ROOT / f
+            for f in sorted(names)
+            if f.startswith("experiments/hypotheses/") and f.endswith(".md") and safe_file(ROOT, f)
+        ):
             raw = path.read_bytes()
-            if len(raw) > 15_000:
-                errors.append(f"{path.name}: exceeds 15 KB")
             if path.name == "_template.md" and len(raw.splitlines()) > 60:
                 errors.append("_template.md: exceeds 60 lines")
             if re.fullmatch(r"H-\d{3}", path.stem):

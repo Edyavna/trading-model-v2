@@ -2,18 +2,27 @@
 import hashlib
 import json
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import asdict, dataclass, replace
+from datetime import datetime, time
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import polars as pl
 from threadpoolctl import threadpool_limits
 
+from .data_view import FORTS_FROZEN, load_forts_specs
 from .engine import BacktestEngine, EngineConfig, assert_no_lookahead
-from .execution import ExecutionModel, scenarios
+from .execution import (
+    DEFAULT_PROFILE_PATH,
+    HISTORICAL_STRICT,
+    STRESS_CALIBRATION,
+    ExecutionModel,
+    scenarios,
+)
 from .metrics import breakeven_extra_bps, concentration, daily_rows, summarize
 from .types import MOSCOW
+from .validation import probability_of_backtest_overfitting
 
 STAMP = pl.Datetime("us", "UTC")
 TRADE_SCHEMA = {
@@ -23,6 +32,8 @@ TRADE_SCHEMA = {
     "observed_at": STAMP, "exit_reason": pl.String, "borrow_fee_rub": pl.Float64,
     "dividend_rub": pl.Float64, "variation_margin_rub": pl.Float64,
     "funding_rub": pl.Float64, "net_pnl_rub": pl.Float64, "scenario": pl.String,
+    "status": pl.String, "remaining_qty": pl.Int64, "terminal_price": pl.Float64,
+    "unrealized_rub": pl.Float64,
 }
 FILL_SCHEMA = {
     "ts": STAMP, "signal_ts": STAMP, "secid": pl.String, "qty": pl.Int64, "price": pl.Float64,
@@ -43,10 +54,18 @@ class ExperimentConfig:
     git_sha: str | None = None
     data_manifest_sha256: str | None = None
     robustness: bool = True
+    stress_calibration: bool = False
+    bootstrap_block_sessions: int = 5
+    validate_cpcv: bool = False
+    validate_pbo: bool = False
+    synthetic_forts: bool = False
 
     def __post_init__(self):
         if (not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", self.run_id)
+                or type(self.synthetic_forts) is not bool
+                or self.synthetic_forts and self.hypothesis is not None
                 or self.hypothesis is not None and not re.fullmatch(r"H-\d{3}", self.hypothesis)
+                or type(self.bootstrap_block_sessions) is not int or self.bootstrap_block_sessions < 1
                 or not 1 <= self.n_eff <= self.n_trials):
             raise ValueError("Invalid run identity or trial count")
 
@@ -67,14 +86,44 @@ def manifest_hash(path=Path("data/manifest.json")):
 def trade_rows(result):
     states = {}
     trades = []
-    flows = iter(sorted(result.cashflows, key=lambda row: row[0]))
-    event = next(flows, None)
+    events = [(ts, 1, (ticker, kind, cash)) for ts, ticker, kind, cash in result.cashflows]
+    for split in result.trade_splits:
+        stamp = datetime.combine(split.effective, time(), MOSCOW)
+        events.append((stamp, 0, split))
+    flow = iter(sorted(events, key=lambda row: row[:2]))
+    event = next(flow, None)
+
+    def advance(through):
+        nonlocal event
+        while event is not None and event[0] <= through:
+            _, priority, payload = event
+            if priority == 0:
+                row = states.get(payload.secid)
+                if row is not None:
+                    ratio = payload.new_shares / payload.old_shares
+                    row["remaining"] = row["remaining"] * payload.new_shares // payload.old_shares
+                    row["exit_units"] *= ratio
+            else:
+                ticker, kind, cash = payload
+                if ticker in states and kind in {"borrow", "dividend", "variation_margin", "funding"}:
+                    states[ticker]["cashflows"][kind] += cash
+            event = next(flow, None)
+
+    def finish(row, *, ts=None, observed=None, reason=None, terminal=None):
+        cashflows = row.pop("cashflows")
+        qty, exit_units = row.pop("remaining"), row.pop("exit_units")
+        exit_notional = row.pop("exit_notional")
+        unrealized = terminal["unrealized_rub"] if terminal else 0.
+        return dict(row, status="open" if terminal else "closed", remaining_qty=qty,
+                    terminal_price=terminal["price"] if terminal else None, unrealized_rub=unrealized,
+                    exit_price=exit_notional / exit_units if terminal is None else None,
+                    exit_ts=ts, observed_at=observed, exit_reason=reason,
+                    borrow_fee_rub=-cashflows["borrow"], dividend_rub=cashflows["dividend"],
+                    variation_margin_rub=cashflows["variation_margin"], funding_rub=cashflows["funding"],
+                    net_pnl_rub=row["realized_rub"] + unrealized - row["commission_rub"] + sum(cashflows.values()))
+
     for observed, fill, realized in result.fills:
-        while event is not None and event[0] <= fill.ts:
-            _, ticker, kind, cash = event
-            if ticker in states:
-                states[ticker]["cashflows"][kind] += cash
-            event = next(flows, None)
+        advance(fill.ts)
         ticker = fill.secid
         if ticker not in states:
             states[ticker] = dict(
@@ -89,57 +138,144 @@ def trade_rows(result):
         row["spread_impact_rub"] += fill.notional * abs(fill.price - fill.reference) / fill.price
         row["remaining"] += fill.qty
         row["realized_rub"] += realized
-        row["exit_notional"] += abs(fill.qty) * fill.price
-        row["exit_units"] += abs(fill.qty)
+        if row["remaining"] == 0 or row["remaining"] * fill.qty < 0:
+            row["exit_notional"] += abs(fill.qty) * fill.price
+            row["exit_units"] += abs(fill.qty)
         if row["remaining"] == 0:
-            cashflows = row.pop("cashflows")
-            row["exit_price"] = row.pop("exit_notional") / row.pop("exit_units")
-            row.pop("remaining")
-            trade = dict(row, exit_ts=fill.ts, observed_at=observed, exit_reason=fill.reason,
-                         borrow_fee_rub=-cashflows["borrow"], dividend_rub=cashflows["dividend"],
-                         variation_margin_rub=cashflows["variation_margin"], funding_rub=cashflows["funding"],
-                         net_pnl_rub=row["realized_rub"] - row["commission_rub"] + sum(cashflows.values()))
-            trades.append(trade)
-            states.pop(ticker)
+            trades.append(finish(states.pop(ticker), ts=fill.ts, observed=observed, reason=fill.reason))
+    if result.equity:
+        stamp = result.equity[-1].ts
+        advance(stamp)
+        for ticker, terminal in sorted(result.terminal_positions.items()):
+            row = states[ticker]
+            if row["remaining"] != terminal["quantity"]:
+                raise ValueError(f"Trade attribution quantity mismatch: {ticker}")
+            trades.append(finish(row, observed=stamp, terminal=terminal))
     return trades
 
 
-def capacity(evaluate, settings, profile, adv):
-    if not profile or not adv:
-        return None, []
+def validation_report(config, cpcv, pbo):
+    report = {}
+    if config.validate_cpcv:
+        if cpcv is None:
+            report["cpcv"] = dict(status="skipped", reason="splitter_labels_calendar_required")
+        else:
+            splitter, labels, calendar = cpcv
+            folds = list(splitter.split(labels, calendar))
+            paths = splitter.paths(folds, labels, calendar)
+            report["cpcv"] = dict(status="pass", folds=len(folds), paths=len(paths),
+                                  test_groups=[list(fold.groups) for fold in folds],
+                                  train_sizes=[len(fold.train) for fold in folds],
+                                  test_sizes=[len(fold.test) for fold in folds])
+    if config.validate_pbo:
+        if pbo is None:
+            report["pbo"] = dict(status="skipped", reason="preregistered_candidates_and_fold_scores_required")
+        else:
+            candidates, train_scores, test_scores = pbo
+            if len(set(candidates)) != len(candidates) or any(
+                len(row) != len(candidates) for matrix in (train_scores, test_scores) for row in matrix
+            ):
+                raise ValueError("PBO scores must correspond to distinct preregistered candidates")
+            report["pbo"] = dict(status="pass", candidates=list(candidates), folds=len(train_scores),
+                                 probability=probability_of_backtest_overfitting(train_scores, test_scores))
+    return report
+
+
+def capacity(evaluate, settings, model, adv):
     rows = []
     initial = settings.accounting.target_aum_rub
+    unavailable = [reason for present, reason in ((model.profile, "profile_missing"), (adv, "adv_missing"))
+                   if not present]
+    if unavailable:
+        return None, rows, dict.fromkeys(unavailable, 1)
+    reasons = Counter()
     for scale in (1, 2, 5, 10):
         config = replace(settings, accounting=replace(settings.accounting, target_aum_rub=initial * scale))
         result = evaluate(config)
         score = summarize(result)["excess_sharpe"]
-        supported = bool(result.fills) and not result.counters.get("liquidity_clipped_orders", 0)
+        failures = Counter()
+        if not result.fills:
+            failures["no_fills"] += 1
+        if result.counters.get("liquidity_clipped_orders", 0):
+            failures["liquidity_clipped_orders"] += result.counters["liquidity_clipped_orders"]
         for _, fill, _ in result.fills:
             local = fill.ts.astimezone(MOSCOW)
-            limit = profile.get((fill.secid, local.hour, "buy" if fill.qty > 0 else "sell"))
+            limit, reason = model.select_calibration(fill.secid, fill.ts, fill.qty, fill.notional)
+            if reason:
+                failures[reason] += 1
             turnover = adv.get((fill.secid, local.date()))
-            supported &= bool(limit and turnover and str(limit["last_session"]) < str(local.date())
-                              and fill.notional <= min(turnover * .01, limit["max_order_rub_l2"]))
-        passed = supported and score is not None and score >= .5 and not result.unresolved
+            if not turnover:
+                failures["adv_unavailable_for_fill"] += 1
+            elif fill.notional > turnover * .01:
+                failures["above_adv_limit"] += 1
+            if limit and fill.notional > limit["max_order_rub_l2"]:
+                failures["above_l2_depth_limit"] += 1
+        supported = not failures
+        if score is None:
+            failures["excess_sharpe_unavailable"] += 1
+        elif score < .5:
+            failures["excess_sharpe_below_threshold"] += 1
+        if result.unresolved:
+            failures["open_positions"] += 1
+        reasons.update(failures)
         rows.append(dict(aum_rub=initial * scale, excess_sharpe=score, limits_supported=supported,
-                         passed=passed, fills=len(result.fills)))
+                         passed=not failures, fills=len(result.fills), reasons=dict(failures)))
     eligible = [row["aum_rub"] for row in rows if row["passed"]]
-    return max(eligible, default=None), rows
+    return max(eligible, default=None), rows, dict(reasons)
 
 
 def run_experiment(config, factory, dataset, instruments, *, profile=None, observed_spread=None,
-                   cutoffs=(), output_root=None):
+                   profile_source=None, cutoffs=(), output_root=None, cpcv=None, pbo=None):
     if config.hypothesis and not cutoffs:
         raise ValueError("Registered runs require lookahead cutoffs")
+    forts = set(dataset.forts_tickers)
+    forts.update(ticker for ticker, spec in instruments.items() if spec.futures)
+    forts.update(event.secid for event in dataset.settlements)
+    forts.update(ticker for event in dataset.rolls for ticker in (event.old, event.new))
+    if forts and not config.synthetic_forts:
+        days = {ticker: set() for ticker in forts}
+        for bar in dataset.bars:
+            if bar.secid in days:
+                days[bar.secid].add(bar.start.astimezone(MOSCOW).date())
+        for event in dataset.settlements:
+            days[event.secid].add(event.ts.astimezone(MOSCOW).date())
+        for event in dataset.rolls:
+            day = event.ts.astimezone(MOSCOW).date()
+            days[event.old].add(day)
+            days[event.new].add(day)
+        for ticker, dates in sorted(days.items()):
+            if not dates:
+                raise ValueError(f"{FORTS_FROZEN}: {ticker}: no dated bars or events")
+            start, end = min(dates), max(dates)
+            spec = load_forts_specs([ticker], start=start, end=end)[ticker]
+            if instruments.get(ticker) != spec:
+                raise ValueError(f"{FORTS_FROZEN}: {ticker}, {start}..{end}: supplied terms differ")
+    validation = validation_report(config, cpcv, pbo)
     adv = {(ticker, day): value for ticker, day, value in dataset.adv}
-    profile = profile if profile is not None else ExecutionModel.load_profile()
+    if profile is None:
+        profile = ExecutionModel.load_profile()
+        profile_source = profile_source or str(DEFAULT_PROFILE_PATH)
+    else:
+        profile_source = profile_source or "caller_supplied"
+    profile_dates = {
+        field: selector((str(row[field]) for row in profile.values() if row.get(field)), default=None)
+        for field, selector in (("first_session", min), ("last_session", max))
+    }
 
-    def engine(settings):
-        return BacktestEngine(settings, instruments, ExecutionModel(
-            settings.execution, profile, observed_spread, adv))
+    def execution_model(settings, mode):
+        return ExecutionModel(settings.execution, profile, observed_spread, adv, calibration_mode=mode)
 
-    def evaluate(settings, strategy_factory=factory):
-        return engine(settings).run(strategy_factory(), dataset)
+    def engine(settings, mode=HISTORICAL_STRICT):
+        return BacktestEngine(settings, instruments, execution_model(settings, mode))
+
+    def evaluate(settings, strategy_factory=factory, *, mode=HISTORICAL_STRICT):
+        return engine(settings, mode).run(strategy_factory(), dataset)
+
+    def capacity_report(settings, mode):
+        estimate, rows, reasons = capacity(
+            lambda scaled: evaluate(scaled, mode=mode), settings, execution_model(settings, mode), adv)
+        return dict(mode=mode, profile_source=str(profile_source), **profile_dates,
+                    estimated_capacity_rub=estimate, rows=rows, reasons=reasons)
 
     results, equity, trades, executions = {}, [], [], []
     base_settings = None
@@ -147,15 +283,27 @@ def run_experiment(config, factory, dataset, instruments, *, profile=None, obser
         if cutoffs:
             assert_no_lookahead(engine(config.engine), factory, dataset, cutoffs)
         for label, (execution, borrow) in scenarios(config.engine.execution).items():
-            settings = replace(config.engine, execution=execution,
-                               accounting=replace(config.engine.accounting, borrow_spread=borrow))
+            accounting = config.engine.accounting
+            if accounting.margin_mode == "legacy":
+                accounting = replace(accounting, borrow_spread=borrow)
+            settings = replace(config.engine, execution=execution, accounting=accounting)
             result = evaluate(settings)
             rows = trade_rows(result)
             metrics = summarize(result, n_eff=config.n_eff,
-                                trial_sharpe_std_daily=config.trial_sharpe_std_daily, seed=config.seed)
+                                trial_sharpe_std_daily=config.trial_sharpe_std_daily, seed=config.seed,
+                                bootstrap_block_sessions=config.bootstrap_block_sessions)
             metrics.update(concentration(row["net_pnl_rub"] for row in rows))
+            trade_pnl = sum(row["net_pnl_rub"] for row in rows)
+            unrealized = sum(row["unrealized_rub"] for row in rows)
+            nav_pnl = result.equity[-1].close - result.initial_capital
+            metrics.update(trade_net_pnl_rub=trade_pnl, unrealized_pnl_rub=unrealized,
+                           unrealized_share_of_nav_pnl=unrealized / nav_pnl if nav_pnl else None,
+                           nav_pnl_rub=nav_pnl, non_trade_nav_residual_rub=nav_pnl - trade_pnl,
+                           unknown_sector_exposure=result.counters["unknown_sector_exposure"])
+            n_open = sum(row["status"] == "open" for row in rows)
             results[label] = dict(metrics, counters=result.counters, unresolved=result.unresolved,
-                                  n_trades=len(rows), n_signals=len(result.signals))
+                                  accounting=result.accounting,
+                                  n_trades=len(rows) - n_open, n_open_trades=n_open, n_signals=len(result.signals))
             equity.extend(dict(row, scenario=label) for row in daily_rows(result))
             trades.extend(dict(row, scenario=label) for row in rows)
             executions.extend(dict(asdict(fill), observed_at=observed, realized_rub=pnl, scenario=label)
@@ -176,9 +324,15 @@ def run_experiment(config, factory, dataset, instruments, *, profile=None, obser
                 removals[ticker] = summarize(rerun)["excess_return"]
             base["leave_one_ticker_out"] = removals
             base["leave_one_ticker_out_worst"] = min(removals.values(), default=None)
-            base["estimated_capacity_rub"], base["capacity_stress"] = capacity(
-                evaluate, base_settings, profile, adv)
-    report = dict(run_id=config.run_id, config=asdict(config), scenarios=results,
+            historical = capacity_report(base_settings, HISTORICAL_STRICT)
+            base["estimated_capacity_rub"] = historical["estimated_capacity_rub"]
+            base["capacity_stress"] = historical["rows"]
+            base["capacity_calibration"] = {key: value for key, value in historical.items() if key != "rows"}
+        if config.stress_calibration:
+            stress_settings = replace(base_settings, execution=replace(base_settings.execution,
+                                                                        l2_slippage_quantile="p90"))
+            base["stress_calibration"] = capacity_report(stress_settings, STRESS_CALIBRATION)
+    report = dict(run_id=config.run_id, config=asdict(config), scenarios=results, validation=validation,
                   instruments={ticker: asdict(spec) for ticker, spec in sorted(instruments.items())},
                   lookahead="pass" if cutoffs else "not_run")
     if config.hypothesis:

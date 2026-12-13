@@ -7,7 +7,8 @@ from datetime import datetime
 
 from .collect_orderbook_l2 import get_book
 from .common import LIVE, MOSCOW, append_rows, finish, session_day, utc_now
-from .tinvest_client import BrokerError, TInvest
+from .preflight import open_client
+from .tinvest_client import BrokerError
 from .warmup_instruments import session
 
 PHASES = {"open": ("10:00:02", "10:00:15", "10:00:30", "10:01:00", "10:05:00"),
@@ -43,7 +44,7 @@ def main():
         raise SystemExit("TINVEST_PAPER_ACCOUNT_ID missing; L2 can run independently")
     day = session_day()
     rows = errors = 0
-    with TInvest.from_env() as client:
+    with open_client("account_ops") as client:
         snapshot = session(client, day)
         if not snapshot["is_trading_day"]:
             return finish(0, status="non_trading_day")

@@ -4,20 +4,25 @@ from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
+from fractions import Fraction
+from math import isfinite
 from pathlib import Path
 from types import MappingProxyType
 
 import polars as pl
 
+from .minute_units import normalize_minutes, split_evidence
 from .types import (
     MOSCOW,
     Bar,
+    CashFundQuote,
     Delisting,
     Dividend,
     Instrument,
     Roll,
     Settlement,
     ShortLimit,
+    Split,
     Universe,
 )
 
@@ -37,13 +42,21 @@ class Dataset:
     delistings: tuple[Delisting, ...] = ()
     adv: tuple[tuple[str, date, float], ...] = ()
     _ordered_bars: bool = False
+    splits: tuple[Split, ...] = ()
+    cash_fund_quotes: tuple[CashFundQuote, ...] = ()
+    business_days: tuple[date, ...] = ()
+    forts_tickers: tuple[str, ...] = ()
 
     def slice_until(self, cutoff):
+        local_day = cutoff.astimezone(MOSCOW).date()
         return replace(
             self, bars=tuple(bar for bar in self.bars if bar.end <= cutoff),
             universes=tuple(item for item in self.universes if item.known <= cutoff),
             rates=tuple(item for item in self.rates if item[0] < cutoff.astimezone(MOSCOW).date()),
-            dividends=tuple(item for item in self.dividends if item.known <= cutoff),
+            dividends=tuple(item for item in self.dividends
+                            if item.ex_date <= local_day or item.known is not None and item.known <= cutoff),
+            splits=tuple(item for item in self.splits
+                         if item.effective <= local_day or item.known is not None and item.known <= cutoff),
             short_limits=tuple(item for item in self.short_limits if item.known <= cutoff),
             settlements=tuple(item for item in self.settlements if item.ts <= cutoff),
             rolls=tuple(item for item in self.rolls if item.ts <= cutoff),
@@ -76,6 +89,7 @@ class MarketIndex:
         self.rates = sorted(dataset.rates)
         self.rate_days = [row[0] for row in self.rates]
         self.dividends = dataset.dividends
+        self.splits = dataset.splits
         self.short_limits = defaultdict(list)
         for row in sorted(dataset.short_limits, key=lambda row: row.known):
             self.short_limits[row.secid].append(row)
@@ -120,7 +134,10 @@ class PointInTimeMarketView:
         return MappingProxyType(dict(row.sectors) if row else {})
 
     def corporate_actions_known(self):
-        return tuple(row for row in self.__index.dividends if row.known <= self.as_of)
+        visible_dividends = (replace(row, payout_date=None, short_debit_date=None) for row in self.__index.dividends
+                             if row.known is not None and row.known <= self.as_of)
+        visible_splits = (row for row in self.__index.splits if row.known is not None and row.known <= self.as_of)
+        return (*visible_dividends, *visible_splits)
 
     def risk_free_rate(self):
         return self.__index.risk_free_before(self.as_of.astimezone(MOSCOW).date())
@@ -141,7 +158,63 @@ def _safe_parquet(path):
     return pl.scan_parquet(path)
 
 
-def load_dev(start, end, tickers, *, minutes=1, rank=40):
+def _published_at(row):
+    if row.get("published_at"):
+        timestamp = datetime.fromisoformat(row["published_at"])
+        if timestamp.utcoffset() is not None:
+            return timestamp
+    if row.get("published_date"):
+        return datetime.fromisoformat(row["published_date"]).replace(tzinfo=MOSCOW) + timedelta(days=1)
+    return None
+
+
+def load_dev_dividends(processed, start, end, tickers):
+    actions = (_safe_parquet(processed / "dividends_reconciled.parquet")
+               .filter(pl.col("secid").is_in(tickers)).collect())
+    dividends = []
+    keys = set()
+    for row in actions.iter_rows(named=True):
+        key = row["secid"], row["record_date"]
+        if (key in keys or row["currency"] != "RUB"
+                or row["evidence"] not in {"issuer", "two_public_sources"}):
+            raise ValueError(f"Unverified or duplicate execution dividend: {key}")
+        keys.add(key)
+        ex_date, known = date.fromisoformat(row["ex_div_date"]), _published_at(row)
+        if start <= ex_date <= end or known is not None and known.astimezone(MOSCOW).date() <= end:
+            payout = row.get("payout_date")
+            short_debit = row.get("short_debit_date")
+            dividends.append(Dividend(row["secid"], ex_date, known, row["amount"],
+                                      date.fromisoformat(row["record_date"]),
+                                      date.fromisoformat(payout) if payout else None,
+                                      date.fromisoformat(short_debit) if short_debit else None))
+    return tuple(dividends)
+
+
+def _load_dev_splits(end, tickers):
+    splits = []
+    for row in split_evidence():
+        day, known = date.fromisoformat(row["date"]), _published_at(row)
+        if row["secid"] in tickers and (day <= end or known is not None and known.astimezone(MOSCOW).date() <= end):
+            ratio = Fraction(str(row["new_per_old"]))
+            splits.append(Split(row["secid"], day, ratio.numerator, ratio.denominator,
+                                known, row.get("lot_after")))
+    return tuple(splits)
+
+
+def _load_cash_fund(start, end):
+    path = PROCESSED / "lqdt_daily.parquet"
+    if not path.is_file():
+        return ()
+    rows = (_safe_parquet(path).filter(pl.col("tradedate").str.to_date().is_between(start, end))
+            .select("tradedate", "close", "volume", "source_secid", "boardid").sort("tradedate").collect())
+    if (rows["tradedate"].n_unique() != rows.height
+            or rows.filter((pl.col("boardid") != "TQTF") | ~pl.col("source_secid").is_in(["VTBM", "LQDT"])).height):
+        raise ValueError("Unexpected Dev cash-fund market, ticker or duplicate date")
+    return tuple(CashFundQuote(date.fromisoformat(day), close, volume, ticker)
+                 for day, close, volume, ticker, _ in rows.iter_rows())
+
+
+def load_dev(start, end, tickers, *, minutes=1, rank=40, business_days=()):
     """Load development bars only. Larger bars keep incomplete buckets out."""
     if not DEV_START <= start <= end <= DEV_END or minutes not in (1, 5, 15, 60):
         raise ValueError("Invalid development range or interval")
@@ -153,9 +226,8 @@ def load_dev(start, end, tickers, *, minutes=1, rank=40):
     scans = [_safe_parquet(path) for path in paths if path.is_file()]
     if not scans:
         raise ValueError("No matching development bars")
-    source = pl.concat(scans).filter(
-        pl.col("session_date").is_between(start, end), pl.col("session_phase") == "main",
-    ).select("secid", "ts_utc", "open", "high", "low", "close", "volume_shares",
+    minutes_source = pl.concat(scans).filter(pl.col("session_date").is_between(start, end))
+    source = normalize_minutes(minutes_source).filter(pl.col("session_phase") == "main").select("secid", "ts_utc", "open", "high", "low", "close", "volume_shares",
              "value_rub", "is_synthesized")
     if minutes > 1:
         # Each ticker/year shard is ordered by the downloader and validated in the manifest build.
@@ -196,35 +268,70 @@ def load_dev(start, end, tickers, *, minutes=1, rank=40):
         "tradedate", "close").collect()
     rates = tuple((date.fromisoformat(str(day)), value / 100)
                   for day, value in risk_free.iter_rows() if value is not None)
-    actions = _safe_parquet(PROCESSED / "dividends.parquet").collect()
-    dividends = tuple(Dividend(
-        row["secid"], date.fromisoformat(str(row["ex_div_date"])),
-        (datetime.fromisoformat(row["published_at"]) if row.get("published_at")
-         and datetime.fromisoformat(row["published_at"]).utcoffset() is not None
-         else datetime.fromisoformat(row["published_date"]).replace(tzinfo=MOSCOW) + timedelta(days=1)),
-        row["dividend_gross_rub"],
-    ) for row in actions.iter_rows(named=True)
-        if row.get("published_date") and row.get("ex_div_date") and row["currency"].upper() == "RUB"
-        and row["secid"] in tickers)
-    return Dataset(bars, snapshots, rates, dividends, adv=adv, _ordered_bars=True)
+    dividends = load_dev_dividends(PROCESSED, start, end, tickers)
+    splits = _load_dev_splits(end, tickers)
+    return Dataset(bars, snapshots, rates, dividends, adv=adv, _ordered_bars=True, splits=splits,
+                   cash_fund_quotes=_load_cash_fund(start, end), business_days=tuple(business_days))
 
 
-def load_forts_specs(tickers, path=PROCESSED / "forts_contracts.parquet"):
-    """Build execution specifications only for contracts with populated archival fields."""
-    requested = set(tickers)
+FORTS_FROZEN = "FORTS track frozen pending a verified dated historical source"
+FORTS_FIELDS = ("minstep", "stepprice", "initial_margin")
+
+
+def load_forts_specs(tickers, path=PROCESSED / "forts_contracts.parquet", *, start=None, end=None):
+    """Require verified, gap-free coverage and constant execution terms for this run."""
+    requested = sorted(set(tickers))
     if not requested:
         return {}
-    rows = (_safe_parquet(path).filter(pl.col("secid").is_in(sorted(requested))).collect()).to_dicts()
-    specs = {}
+
+    def reject(ticker, reason):
+        raise ValueError(f"{FORTS_FROZEN}: {ticker}, {start}..{end}: {reason}")
+
+    if start is None or end is None or not DEV_START <= start <= end <= DEV_END:
+        reject(", ".join(requested), "explicit Dev period required")
+    if not path.is_file():
+        reject(", ".join(requested), f"missing inventory for {', '.join(FORTS_FIELDS)}")
+    rows = (_safe_parquet(path).filter(pl.col("secid").is_in(requested)).collect()).to_dicts()
+    by_ticker = defaultdict(list)
     for row in rows:
-        ticker = row["secid"]
-        values = row["minstep"], row["stepprice"], row["initial_margin"]
-        if ticker in specs or row["last_trade_date"] is None or any(
-            value is None or value <= 0 for value in values
-        ):
-            raise ValueError(f"Unverified FORTS price step, margin or expiry: {ticker}")
-        tick_size, tick_rub, margin = values
-        specs[ticker] = Instrument(1, tick_rub / tick_size, True, margin)
-    if specs.keys() != requested:
-        raise ValueError("Missing requested FORTS contracts")
+        by_ticker[row["secid"]].append(row)
+
+    specs = {}
+    for ticker in requested:
+        intervals = []
+        problems = set()
+        for row in by_ticker[ticker]:
+            values = tuple(row.get(field) for field in FORTS_FIELDS)
+            missing = [field for field, value in zip(FORTS_FIELDS, values, strict=True)
+                       if not isinstance(value, (int, float)) or not isfinite(value) or value <= 0]
+            if missing:
+                problems.update(missing)
+                continue
+            if row.get("spec_status") != "historical_verified" or not str(row.get("source") or "").strip():
+                problems.add("verification/source")
+                continue
+            try:
+                first, last, expiry = (date.fromisoformat(str(row.get(field)))
+                                       for field in ("effective_from", "effective_to", "last_trade_date"))
+            except ValueError:
+                problems.add("dated coverage/last_trade_date")
+                continue
+            if first > last:
+                problems.add("invalid dated coverage")
+            elif first <= end and min(last, expiry) >= start:
+                intervals.append((first, min(last, expiry), values))
+        if not intervals or problems:
+            reject(ticker, ", ".join(sorted(problems)) or f"no coverage for {', '.join(FORTS_FIELDS)}")
+        cursor = start
+        reference = intervals[0][2]
+        for first, last, values in sorted(intervals):
+            if first > cursor:
+                reject(ticker, f"coverage gap from {cursor} for {', '.join(FORTS_FIELDS)}")
+            if values != reference:
+                reject(ticker, "changing tick or margin terms require a dated ledger")
+            cursor = max(cursor, last + timedelta(days=1))
+        if cursor <= end:
+            reject(ticker, f"coverage gap from {cursor} for {', '.join(FORTS_FIELDS)}")
+        tick, tick_rub, margin = reference
+        specs[ticker] = Instrument(1, tick_rub / tick, True, margin)
     return specs

@@ -5,6 +5,11 @@ from math import floor
 from .types import OrderIntent
 
 
+def known_sector(sectors, ticker):
+    label = sectors.get(ticker)
+    return label if label and label.strip().lower() not in {"", "unknown"} else None
+
+
 @dataclass(frozen=True)
 class AllocationConfig:
     position_weight: float = .1
@@ -50,12 +55,12 @@ class PortfolioAllocator:
             if not bars or bars[-1].end != ctx.as_of:
                 continue
             spec = specifications[ticker]
-            sector = sectors.get(ticker)
-            sector_used = sum(abs(value) for key, value in held.items() if sectors.get(key) == sector)
+            sector = known_sector(sectors, ticker)
+            sector_used = sum(abs(value) for key, value in held.items() if known_sector(sectors, key) == sector)
             budget = min(equity * cfg.position_weight,
                          equity * cfg.max_gross_exposure - sum(map(abs, held.values())),
                          equity * cfg.max_net_exposure - signal.side * sum(held.values()),
-                         equity * cfg.max_sector_exposure - sector_used)
+                         equity * cfg.max_sector_exposure - sector_used if sector is not None else float("inf"))
             unit = bars[-1].close * spec.multiplier
             qty = max(0, floor(budget / (unit * spec.lot)) * spec.lot)
             if signal.side < 0 and not spec.futures:

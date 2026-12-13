@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "source": "docs/research/dev-corporate-actions-audit.md",
+  "split_price_units": {
+    "GMKN": ["2021-01-04", "2024-04-01"],
+    "TRNFP": ["2021-01-04", "2024-02-14"],
+    "VTBR": ["2021-01-04", "2024-07-08"],
+    "PLZL": ["2021-01-04", "2025-03-21"],
+    "ROLO": ["2021-01-04", "2023-01-10"]
+  },
+  "volume_windows": [
+    {
+      "start_msk": "2025-08-01T06:59:00+03:00",
+      "end_msk": "2025-08-01T07:19:00+03:00",
+      "multiply": {},
+      "divide": {"10": ["SBER", "SBERP"]}
+    },
+    {
+      "start_msk": "2025-10-27T08:15:00+03:00",
+      "end_msk": "2025-10-27T09:18:00+03:00",
+      "multiply": {
+        "10": ["AFLT", "ALRS", "BSPB", "FESH", "FLOT", "GAZP", "GMKN", "GTRK", "KMAZ", "MAGN", "MOEX", "MTLRP", "MTSS", "NLMK", "OZPH", "RASP", "RTKM", "RUAL", "SELG", "SNGSP", "SOFL", "TRMK"],
+        "100": ["AFKS", "BLNG", "CBOM", "IRAO", "IRKT", "LIFE", "LSNG", "NMTP", "SGZH", "SNGS", "SVCB"],
+        "1000": ["HYDR", "MSNG", "OGKB", "ROLO", "UGLD", "UNAC", "UPRO"],
+        "10000": ["FEES"],
+        "100000": ["TGKA"]
+      },
+      "divide": {}
+    }
+  ]
+}

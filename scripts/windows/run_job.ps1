@@ -1,6 +1,7 @@
 param(
-    [Parameter(Mandatory)][ValidateSet('Warmup','L2','L2Smoke','ShortOpen','ShortMid','ShortClose','PostMarket','Probe')]
+    [Parameter(Mandatory)][ValidateSet('Warmup','L2','L2Smoke','ShortOpen','ShortMid','ShortClose','PostMarket','Probe','Preflight')]
     [string] $Job,
+    [ValidateSet('public_l2','account_ops','paper_readiness')][string] $Mode = 'public_l2',
     [ValidateRange(1,900)][int] $MaxRuntimeMin = 20
 )
 $ErrorActionPreference = 'Stop'
@@ -28,9 +29,9 @@ $jobs = @{
     ShortOpen = 'collect_short_availability open'
     ShortMid = 'collect_short_availability mid'
     ShortClose = 'collect_short_availability close'
-    PostMarket = 'post_market'; Probe = 'warmup_instruments --probe'
+    PostMarket = 'post_market'; Probe = "preflight $Mode --probe"; Preflight = "preflight $Mode"
 }
-$keys = @('TINVEST_TOKEN','TINVEST_CA_FILE','TINVEST_PAPER_ACCOUNT_ID','TELEGRAM_BOT_TOKEN','TELEGRAM_CHAT_ID')
+$keys = @('TINVEST_TOKEN','TINVEST_CA_FILE','TINVEST_HTTPS_PROXY','TINVEST_PAPER_ACCOUNT_ID','TELEGRAM_BOT_TOKEN','TELEGRAM_CHAT_ID')
 $saved = @{}
 foreach ($key in $keys) { $saved[$key] = [Environment]::GetEnvironmentVariable($key,'Process') }
 $exitCode = 1
@@ -54,8 +55,9 @@ try {
             }
         }
     }
-    if (-not $env:TINVEST_TOKEN) {
-        $secret = Import-Clixml -LiteralPath (Join-Path $homePath 'TInvestToken.xml')
+    $tokenFile = Join-Path $homePath 'TInvestToken.xml'
+    if (-not $env:TINVEST_TOKEN -and (Test-Path -LiteralPath $tokenFile)) {
+        $secret = Import-Clixml -LiteralPath $tokenFile
         $env:TINVEST_TOKEN = [Net.NetworkCredential]::new('', $secret).Password
     }
     if (-not $env:TINVEST_CA_FILE) {
@@ -76,9 +78,15 @@ try {
         $summary = Get-Content -LiteralPath $outFile -Tail 1
         if ($summary -and $summary.StartsWith('{')) {
             $result = $summary | ConvertFrom-Json
-            $rows = [int]$result.rows_written
-            $errors = [int]$result.errors_count
-            if ($exitCode -eq 0) { $status = $result.status }
+            if ($Job -in @('Probe','Preflight')) {
+                Write-Output $summary
+                $errors = @($result.errors).Count
+                $status = $result.network
+            } else {
+                $rows = [int]$result.rows_written
+                $errors = [int]$result.errors_count
+                if ($result.status -eq "profile_not_refreshed" -or $exitCode -eq 0) { $status = $result.status }
+            }
         }
     }
 } catch {
@@ -109,7 +117,7 @@ try {
             }
         }
         Add-Content -LiteralPath $logFile -Value "$now exit=$exitCode rows=$rows errors=$errors status=$status"
-        if ($env:TELEGRAM_BOT_TOKEN -and $env:TELEGRAM_CHAT_ID -and ($exitCode -ne 0 -or ($Job -eq 'PostMarket' -and $status -ne 'non_trading_day'))) {
+        if ($Job -notin @('Probe','Preflight') -and $env:TELEGRAM_BOT_TOKEN -and $env:TELEGRAM_CHAT_ID -and ($exitCode -ne 0 -or ($Job -eq 'PostMarket' -and $status -ne 'non_trading_day'))) {
             try {
                 Invoke-RestMethod -Method Post -TimeoutSec 5 `
                     -Uri ("https://api.telegram.org/bot{0}/sendMessage" -f $env:TELEGRAM_BOT_TOKEN) `

@@ -12,6 +12,10 @@ from .warmup_instruments import CONFIG
 OUTPUT = Path("configs/calibrated_execution_profile.parquet")
 
 
+class EmptyProfile(ValueError):
+    """No eligible observations to publish."""
+
+
 def build(root=LIVE, output=OUTPUT):
     fraction = json.loads(CONFIG.read_text(encoding="utf-8"))["depth_fraction"]
     if not 0 < fraction <= .20:
@@ -42,10 +46,14 @@ def build(root=LIVE, output=OUTPUT):
                     slippage_bps_p50=slips.median(), slippage_bps_p90=slips.quantile(.90),
                     max_order_rub_l2=limit,
                 ))
-    if report:
-        atomic_parquet(output, pl.from_dicts(report, infer_schema_length=None))
+    if not report:
+        raise EmptyProfile("No usable L2 input; execution profile was not refreshed")
+    atomic_parquet(output, pl.from_dicts(report, infer_schema_length=None))
     return len(report)
 
 
 if __name__ == "__main__":
-    raise SystemExit(finish(build()))
+    try:
+        raise SystemExit(finish(build()))
+    except EmptyProfile:
+        raise SystemExit(finish(0, 1, "profile_not_refreshed")) from None

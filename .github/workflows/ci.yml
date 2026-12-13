@@ -9,7 +9,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --locked --extra dev
       - run: uv run --locked python scripts/sync_registry.py
-      - run: uv run --locked --extra dev python scripts/verify_all.py --metadata-only
+      - run: git diff --exit-code
+      - name: Verify repository
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          args=()
+          if [[ -n "$BASE" ]]; then args+=(--diff-base "$BASE"); fi
+          uv run --locked --extra dev python scripts/verify_all.py --metadata-only "${args[@]}"

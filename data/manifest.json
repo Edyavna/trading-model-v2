@@ -4,6 +4,15 @@
   "end": "2025-12-31",
   "files": [
     {
+      "path": "data/processed/algopack/eq/2025-h021-daily.json",
+      "sha256": "c542f725cc293cd0885635b2a79ce0672ea81a1e6f34a68462f6d85c5269941e",
+      "kind": "algopack_eq_h021",
+      "rows": 10160,
+      "commands": [
+        "uv run --locked python scripts/collectors/check_eq_top40_close.py --freeze-h021-input"
+      ]
+    },
+    {
       "path": "data/processed/stocks_daily.parquet",
       "sha256": "e96794be5930d66f19abe7be6a3d9d87783225cf25b74ce702f7074b0b03d0b6",
       "kind": "daily_or_reference",
@@ -83,7 +92,7 @@
     },
     {
       "path": "data/processed/stocks_daily_adjusted.parquet",
-      "sha256": "3e9d7326e8ffbcd8961980f7d9fedca4a38cbe85c99fbb5241f30ed41a34420d",
+      "sha256": "5c247577036a3bcc666618a1f3727071e058d1cd617e14e32564c59de45a93d1",
       "kind": "daily_or_reference",
       "rows": 323271,
       "commands": [
@@ -95,9 +104,9 @@
     },
     {
       "path": "data/processed/dividends_reconciled.parquet",
-      "sha256": "00b9a892011a7cfda36ab3caab68c21df03cd56f340b276c0a7cf227e3307ae9",
+      "sha256": "4f228125f406bbcaee36921673d0c68e1ba19e775d7234656dd43b28e22614cb",
       "kind": "daily_or_reference",
-      "rows": 225,
+      "rows": 289,
       "commands": [
         "uv run --locked python scripts/collectors/build_verified_dividends.py",
         "uv run --locked python scripts/collectors/download_public_dividends.py",
@@ -107,9 +116,9 @@
     },
     {
       "path": "data/processed/dividends_unresolved.parquet",
-      "sha256": "82221df7f757c2486c67a54f86d46f1a9ff893cb1a80b9e706dd1268bee7af5c",
+      "sha256": "1752eaca41156db950651109983ad09b3983040962dcf71ab80a36df77acff5e",
       "kind": "daily_or_reference",
-      "rows": 95,
+      "rows": 51,
       "commands": [
         "uv run --locked python scripts/collectors/build_verified_dividends.py",
         "uv run --locked python scripts/collectors/download_public_dividends.py",
@@ -128,9 +137,9 @@
     },
     {
       "path": "data/processed/dividends.parquet",
-      "sha256": "4ec43606f8e3f203f4e6c522f8a7ae606f89e896f2eefa762c168680f26e00a4",
+      "sha256": "cfca169c2dea0d0850e2083c1375ee54a7ac0fa56fd650d054171f5e2884bc48",
       "kind": "daily_or_reference",
-      "rows": 19,
+      "rows": 20,
       "commands": [
         "uv run --locked python scripts/collectors/build_verified_dividends.py"
       ]
@@ -160,6 +169,15 @@
       "rows": 2850,
       "commands": [
         "uv run --locked python scripts/collectors/download_moex_1m_archive.py --ca-file <MOEX_CA>"
+      ]
+    },
+    {
+      "path": "data/processed/lqdt_daily.parquet",
+      "sha256": "5cc535ca60900e9659eb0c3fbd2bbdf531b9c8f711d0914d82d28825d76adf28",
+      "kind": "daily_or_reference",
+      "rows": 1271,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_lqdt_daily.py --ca-file <MOEX_CA>"
       ]
     },
     {

@@ -44,6 +44,25 @@ def main():
             result["non_null_brent_proxy"] = df["brent_rub_gross_proxy"].count()
             result["non_null_gold_proxy"] = df["gold_rub_gross_proxy"].count()
         report[table] = result
+    index_path = ROOT / "indices_daily.parquet"
+    if index_path.is_file():
+        indices = pl.read_parquet(index_path)
+        sessions = indices.filter(pl.col("secid") == "IMOEX").select("tradedate").unique().sort("tradedate")
+        benchmark = {}
+        for ticker in ("IMOEX", "IMOEX2", "MCFTR", "RUSFAR"):
+            observed = indices.filter((pl.col("secid") == ticker) & pl.col("close").is_not_null())
+            matched = sessions.join(observed.select("tradedate"), on="tradedate", how="semi")
+            benchmark[ticker] = {"observed_sessions": matched.height}
+        rates = indices.filter((pl.col("secid") == "RUSFAR") & pl.col("close").is_not_null())
+        rates = rates.select(pl.col("tradedate").alias("publication_date")).sort("publication_date")
+        known = sessions.join_asof(rates, left_on="tradedate", right_on="publication_date",
+                                   allow_exact_matches=False)
+        benchmark["RUSFAR"]["known_before_session"] = known["publication_date"].count()
+        lqdt = ROOT / "lqdt_daily.parquet"
+        if lqdt.is_file():
+            quotes = pl.read_parquet(lqdt).filter(pl.col("close") > 0).select("tradedate")
+            benchmark["LQDT"] = {"observed_sessions": sessions.join(quotes, on="tradedate", how="semi").height}
+        report["benchmark_coverage"] = {"imoex_sessions": sessions.height, "series": benchmark}
     (ROOT / "data_quality_report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps(report, indent=2))
 

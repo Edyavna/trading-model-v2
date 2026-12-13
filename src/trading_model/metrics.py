@@ -2,12 +2,12 @@
 import math
 
 import numpy as np
+from scipy.integrate import quad
 from scipy.stats import kurtosis, norm, skew
 
 from .types import MOSCOW
 
 TRADING_DAYS = 252
-EULER = 0.5772156649015329
 
 
 def sharpe(returns):
@@ -36,12 +36,17 @@ def psr(returns, benchmark_daily=0.):
 
 
 def deflated_threshold(n_eff, trial_sharpe_std_daily):
-    if n_eff < 1 or trial_sharpe_std_daily < 0:
+    if (not math.isfinite(n_eff) or not math.isfinite(trial_sharpe_std_daily)
+            or n_eff < 1 or trial_sharpe_std_daily < 0):
         raise ValueError("Invalid trial statistics")
-    if n_eff == 1:
+    if n_eff == 1 or trial_sharpe_std_daily == 0:
         return 0.
-    return float(trial_sharpe_std_daily * ((1 - EULER) * norm.ppf(1 - 1 / n_eff)
-                                         + EULER * norm.ppf(1 - 1 / (n_eff * math.e))))
+
+    def tail_difference(x):
+        return -math.expm1(n_eff * norm.logcdf(x)) - math.exp(n_eff * norm.logsf(x))
+
+    expected_maximum, _ = quad(tail_difference, 0, np.inf, epsabs=1e-11)
+    return trial_sharpe_std_daily * expected_maximum
 
 
 def dsr(returns, n_eff, trial_sharpe_std_daily):
@@ -70,11 +75,44 @@ def minimum_track_record(returns, benchmark_daily=0., probability=.90):
     return math.ceil(1 + (norm.ppf(probability) * scale / (sr - benchmark_daily))**2)
 
 
+def circular_bootstrap_mean_interval(values, *, seed=0, repetitions=10_000, block=5):
+    """95% interval of a mean using fixed-length circular blocks.
+
+    For a paired comparison, pass one difference per shared observation.
+    """
+    values = np.asarray(values, dtype=float)
+    if values.ndim != 1 or not values.size or not np.isfinite(values).all():
+        raise ValueError("Expected a nonempty finite one-dimensional series")
+    if type(block) is not int or block < 1 or type(repetitions) is not int or repetitions < 1:
+        raise ValueError("Block length and repetitions must be positive integers")
+    n = len(values)
+    rng = np.random.default_rng(seed)
+    starts = rng.integers(n, size=(repetitions, (n + block - 1) // block))
+    indices = ((starts[:, :, None] + np.arange(block)) % n).reshape(repetitions, -1)[:, :n]
+    return np.quantile(values[indices].mean(axis=1), [0.025, 0.975]).tolist()
+
+
 def stationary_bootstrap(returns, *, seed=0, repetitions=1000, block=5):
     values = np.asarray(returns, dtype=float)
-    if len(values) < 4:
+    totals = _stationary_log_totals(values, seed, repetitions, block)
+    return np.quantile(np.expm1(totals), [.025, .975]).tolist() if totals is not None else None
+
+
+def paired_bootstrap_interval(candidate, control, *, seed=19, repetitions=10_000, block=20):
+    """95% interval of compounded return differences on shared resampled dates."""
+    candidate, control = np.asarray(candidate, dtype=float), np.asarray(control, dtype=float)
+    if candidate.ndim != 1 or candidate.shape != control.shape:
+        raise ValueError("Expected paired one-dimensional return series of equal length")
+    totals = _stationary_log_totals(np.column_stack((candidate, control)), seed, repetitions, block)
+    if totals is None:
         return None
-    if np.any(values <= -1) or block < 1 or repetitions < 10:
+    candidate_total, control_total = np.expm1(totals).T
+    return np.quantile(candidate_total - control_total, [.025, .975]).tolist()
+
+
+def _stationary_log_totals(values, seed, repetitions, block):
+    if (len(values) < 4 or not np.isfinite(values).all() or np.any(values <= -1)
+            or block < 1 or repetitions < 10):
         return None
     rng = np.random.default_rng(seed)
     n = len(values)
@@ -86,7 +124,7 @@ def stationary_bootstrap(returns, *, seed=0, repetitions=1000, block=5):
         positions = (positions + 1) % n
         positions[reset] = rng.integers(n, size=int(reset.sum()))
         totals += log_returns[positions]
-    return np.quantile(np.expm1(totals), [.025, .975]).tolist()
+    return totals
 
 
 def daily_rows(result):
@@ -102,6 +140,10 @@ def daily_rows(result):
                            after_tax=row.after_tax, cash_rub=row.cash_rub, lqdt_rub=row.lqdt_rub,
                            excess_equity=row.close / row.benchmark,
                            gross_rub=row.gross_rub, net_rub=row.net_rub,
+                           dividend_receivable_rub=row.dividend_receivable_rub,
+                           dividend_payable_rub=row.dividend_payable_rub, tax_liability_rub=row.tax_liability_rub,
+                           lqdt_units=row.lqdt_units, lqdt_pending_rub=row.lqdt_pending_rub,
+                           margin_deficit_rub=row.margin_deficit_rub,
                            cash_share=row.cash_rub / row.close if row.close > 0 else None)
     return list(by_day.values())
 
@@ -110,7 +152,7 @@ def _cagr(ratio, days):
     return float(ratio**(365 / days) - 1) if days > 0 and ratio > 0 else None
 
 
-def summarize(result, *, n_eff=1., trial_sharpe_std_daily=None, seed=0):
+def summarize(result, *, n_eff=1., trial_sharpe_std_daily=None, seed=0, bootstrap_block_sessions=5):
     daily = daily_rows(result)
     initial = result.initial_capital
     equity = np.array([initial, *(row["equity"] for row in daily)])
@@ -139,7 +181,8 @@ def summarize(result, *, n_eff=1., trial_sharpe_std_daily=None, seed=0):
         excess_calmar=excess_cagr / excess_dd if excess_dd and excess_cagr is not None else None,
         max_drawdown=float(dd), psr_0=psr(returns), dsr=dsr(returns, n_eff, trial_sharpe_std_daily),
         min_track_record_sessions=minimum_track_record(returns),
-        block_bootstrap_95ci=stationary_bootstrap(returns, seed=seed),
+        block_bootstrap_95ci=stationary_bootstrap(returns, seed=seed, block=bootstrap_block_sessions),
+        bootstrap_block_sessions=bootstrap_block_sessions,
         n_eff=n_eff, turnover_rub=sum(fill.notional for _, fill, _ in result.fills),
         regime_excess=by_year,
     )

@@ -1,6 +1,6 @@
 """Immutable contracts shared by the simulator and strategies."""
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from math import isfinite
 
 MOSCOW = timezone(timedelta(hours=3))
@@ -59,8 +59,55 @@ class Universe:
 class Dividend:
     secid: str
     ex_date: date
-    known: datetime
+    known: datetime | None
     amount: float
+    record_date: date | None = None
+    payout_date: date | None = None
+    short_debit_date: date | None = None
+
+    def __post_init__(self):
+        if (not isfinite(self.amount) or self.amount <= 0
+                or self.known is not None and self.known.utcoffset() is None
+                or any(d is not None and d < self.ex_date for d in (self.payout_date, self.short_debit_date))):
+            raise ValueError("Invalid dividend amount, publication or settlement date")
+
+
+@dataclass(frozen=True, slots=True)
+class CashFundQuote:
+    day: date
+    close: float | None
+    volume: int
+    source_secid: str = "LQDT"
+
+    def __post_init__(self):
+        if (self.volume < 0 or self.close is None and self.volume
+                or self.close is not None and (not isfinite(self.close) or self.close <= 0)):
+            raise ValueError("Invalid cash-fund daily quote")
+
+    @property
+    def ts(self):
+        return datetime.combine(self.day, time.max, MOSCOW)
+
+    @property
+    def tradable(self):
+        return self.close is not None and self.volume > 0
+
+
+@dataclass(frozen=True, slots=True)
+class Split:
+    secid: str
+    effective: date
+    new_shares: int
+    old_shares: int
+    known: datetime | None = None
+    lot_after: int | None = None
+
+    def __post_init__(self):
+        if (type(self.new_shares) is not int or type(self.old_shares) is not int
+                or min(self.new_shares, self.old_shares) <= 0
+                or self.lot_after is not None and (type(self.lot_after) is not int or self.lot_after <= 0)
+                or self.known is not None and self.known.utcoffset() is None):
+            raise ValueError("Invalid split ratio, lot or publication timestamp")
 
 
 @dataclass(frozen=True, slots=True)
