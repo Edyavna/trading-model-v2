@@ -111,3 +111,21 @@ def test_proxy_is_passed_without_enabling_ambient_environment(monkeypatch):
     assert not options["trust_env"]
     assert not options["follow_redirects"]
     assert options["base_url"] == "https://invest-public-api.tbank.ru"
+
+
+@pytest.mark.parametrize("scheme", ["http", "https"])
+def test_real_proxy_tls_contexts(scheme):
+    import ssl
+
+    from trading_model.live.tinvest_client import HOST, TInvest
+
+    with TInvest.from_env({"TINVEST_TOKEN": "fixture",
+                           "TINVEST_HTTPS_PROXY": f"{scheme}://127.0.0.1:10808"}) as broker:
+        assert isinstance(broker.client, httpx.Client)
+        # Inspect the actual proxy pool in the locked HTTPX version without sending a request.
+        pool = broker.client._transport_for_url(httpx.URL(HOST))._pool
+        origin = pool._ssl_context
+        assert origin is broker.client._transport._pool._ssl_context
+        assert origin.verify_mode == ssl.CERT_REQUIRED and origin.check_hostname
+        assert pool._proxy_url.scheme == scheme.encode()
+        assert pool._proxy_ssl_context is (origin if scheme == "https" else None)

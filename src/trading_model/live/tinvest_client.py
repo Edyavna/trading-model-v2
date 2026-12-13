@@ -50,7 +50,7 @@ class TInvest:
                 if (url.scheme not in {"http", "https"} or not url.hostname
                         or url.port == 0 or url.path not in {"", "/"} or url.query or url.fragment):
                     raise ValueError
-                proxy = httpx.Proxy(proxy, ssl_context=context)
+                proxy = httpx.Proxy(proxy, ssl_context=context if url.scheme == "https" else None)
             except (httpx.InvalidURL, ValueError):
                 raise BrokerError("invalid_proxy") from None
         self.client = httpx.Client(
