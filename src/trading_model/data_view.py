@@ -5,6 +5,7 @@ from collections import defaultdict
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from fractions import Fraction
+from math import isfinite
 from pathlib import Path
 from types import MappingProxyType
 
@@ -44,6 +45,7 @@ class Dataset:
     splits: tuple[Split, ...] = ()
     cash_fund_quotes: tuple[CashFundQuote, ...] = ()
     business_days: tuple[date, ...] = ()
+    forts_tickers: tuple[str, ...] = ()
 
     def slice_until(self, cutoff):
         local_day = cutoff.astimezone(MOSCOW).date()
@@ -272,22 +274,64 @@ def load_dev(start, end, tickers, *, minutes=1, rank=40, business_days=()):
                    cash_fund_quotes=_load_cash_fund(start, end), business_days=tuple(business_days))
 
 
-def load_forts_specs(tickers, path=PROCESSED / "forts_contracts.parquet"):
-    """Build execution specifications only for contracts with populated archival fields."""
-    requested = set(tickers)
+FORTS_FROZEN = "FORTS track frozen pending a verified dated historical source"
+FORTS_FIELDS = ("minstep", "stepprice", "initial_margin")
+
+
+def load_forts_specs(tickers, path=PROCESSED / "forts_contracts.parquet", *, start=None, end=None):
+    """Require verified, gap-free coverage and constant execution terms for this run."""
+    requested = sorted(set(tickers))
     if not requested:
         return {}
-    rows = (_safe_parquet(path).filter(pl.col("secid").is_in(sorted(requested))).collect()).to_dicts()
-    specs = {}
+
+    def reject(ticker, reason):
+        raise ValueError(f"{FORTS_FROZEN}: {ticker}, {start}..{end}: {reason}")
+
+    if start is None or end is None or not DEV_START <= start <= end <= DEV_END:
+        reject(", ".join(requested), "explicit Dev period required")
+    if not path.is_file():
+        reject(", ".join(requested), f"missing inventory for {', '.join(FORTS_FIELDS)}")
+    rows = (_safe_parquet(path).filter(pl.col("secid").is_in(requested)).collect()).to_dicts()
+    by_ticker = defaultdict(list)
     for row in rows:
-        ticker = row["secid"]
-        values = row["minstep"], row["stepprice"], row["initial_margin"]
-        if ticker in specs or row["last_trade_date"] is None or any(
-            value is None or value <= 0 for value in values
-        ):
-            raise ValueError(f"Unverified FORTS price step, margin or expiry: {ticker}")
-        tick_size, tick_rub, margin = values
-        specs[ticker] = Instrument(1, tick_rub / tick_size, True, margin)
-    if specs.keys() != requested:
-        raise ValueError("Missing requested FORTS contracts")
+        by_ticker[row["secid"]].append(row)
+
+    specs = {}
+    for ticker in requested:
+        intervals = []
+        problems = set()
+        for row in by_ticker[ticker]:
+            values = tuple(row.get(field) for field in FORTS_FIELDS)
+            missing = [field for field, value in zip(FORTS_FIELDS, values, strict=True)
+                       if not isinstance(value, (int, float)) or not isfinite(value) or value <= 0]
+            if missing:
+                problems.update(missing)
+                continue
+            if row.get("spec_status") != "historical_verified" or not str(row.get("source") or "").strip():
+                problems.add("verification/source")
+                continue
+            try:
+                first, last, expiry = (date.fromisoformat(str(row.get(field)))
+                                       for field in ("effective_from", "effective_to", "last_trade_date"))
+            except ValueError:
+                problems.add("dated coverage/last_trade_date")
+                continue
+            if first > last:
+                problems.add("invalid dated coverage")
+            elif first <= end and min(last, expiry) >= start:
+                intervals.append((first, min(last, expiry), values))
+        if not intervals or problems:
+            reject(ticker, ", ".join(sorted(problems)) or f"no coverage for {', '.join(FORTS_FIELDS)}")
+        cursor = start
+        reference = intervals[0][2]
+        for first, last, values in sorted(intervals):
+            if first > cursor:
+                reject(ticker, f"coverage gap from {cursor} for {', '.join(FORTS_FIELDS)}")
+            if values != reference:
+                reject(ticker, "changing tick or margin terms require a dated ledger")
+            cursor = max(cursor, last + timedelta(days=1))
+        if cursor <= end:
+            reject(ticker, f"coverage gap from {cursor} for {', '.join(FORTS_FIELDS)}")
+        tick, tick_rub, margin = reference
+        specs[ticker] = Instrument(1, tick_rub / tick, True, margin)
     return specs

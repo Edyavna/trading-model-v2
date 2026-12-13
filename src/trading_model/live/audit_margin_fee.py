@@ -5,7 +5,8 @@ from datetime import UTC, date, datetime, time, timedelta
 
 from ..margin_tariffs import load_margin_tariffs
 from .common import LIVE, atomic_json, finish, quote
-from .tinvest_client import BrokerError, TInvest
+from .preflight import open_client
+from .tinvest_client import BrokerError
 
 FEE = "OPERATION_TYPE_MARGIN_FEE"
 
@@ -44,7 +45,7 @@ def main():
     account = os.getenv("TINVEST_PAPER_ACCOUNT_ID")
     if not account or not 0 <= args.uncovered_rub < float("inf"):
         parser.error("Configure a fixed account and nonnegative uncovered balance")
-    with TInvest.from_env() as client:
+    with open_client("account_ops") as client:
         fees = charges(client, account, args.date)
     expected = tariff_estimate(args.plan, args.uncovered_rub)
     observed = round(sum(item["charge_rub"] for item in fees), 2) if fees else None

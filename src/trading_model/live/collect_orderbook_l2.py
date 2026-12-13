@@ -7,7 +7,8 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
 from .common import LIVE, MOSCOW, SIZES, append_rows, finish, quote, session_day, timestamp, utc_now
-from .tinvest_client import BrokerError, TInvest
+from .preflight import open_client
+from .tinvest_client import BrokerError
 from .warmup_instruments import CONFIG, session
 
 
@@ -89,7 +90,7 @@ def main():
     settings = json.loads(CONFIG.read_text(encoding="utf-8"))
     day = session_day()
     rows = errors = 0
-    with TInvest.from_env() as client:
+    with open_client("public_l2") as client:
         snapshot = session(client, day)
         if not snapshot["is_trading_day"]:
             return finish(0, status="non_trading_day")

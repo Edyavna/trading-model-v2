@@ -11,6 +11,7 @@ from tempfile import TemporaryDirectory
 import polars as pl
 from threadpoolctl import threadpool_limits
 
+from .data_view import FORTS_FROZEN, load_forts_specs
 from .engine import BacktestEngine, EngineConfig, assert_no_lookahead
 from .execution import (
     DEFAULT_PROFILE_PATH,
@@ -57,9 +58,12 @@ class ExperimentConfig:
     bootstrap_block_sessions: int = 5
     validate_cpcv: bool = False
     validate_pbo: bool = False
+    synthetic_forts: bool = False
 
     def __post_init__(self):
         if (not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", self.run_id)
+                or type(self.synthetic_forts) is not bool
+                or self.synthetic_forts and self.hypothesis is not None
                 or self.hypothesis is not None and not re.fullmatch(r"H-\d{3}", self.hypothesis)
                 or type(self.bootstrap_block_sessions) is not int or self.bootstrap_block_sessions < 1
                 or not 1 <= self.n_eff <= self.n_trials):
@@ -224,6 +228,28 @@ def run_experiment(config, factory, dataset, instruments, *, profile=None, obser
                    profile_source=None, cutoffs=(), output_root=None, cpcv=None, pbo=None):
     if config.hypothesis and not cutoffs:
         raise ValueError("Registered runs require lookahead cutoffs")
+    forts = set(dataset.forts_tickers)
+    forts.update(ticker for ticker, spec in instruments.items() if spec.futures)
+    forts.update(event.secid for event in dataset.settlements)
+    forts.update(ticker for event in dataset.rolls for ticker in (event.old, event.new))
+    if forts and not config.synthetic_forts:
+        days = {ticker: set() for ticker in forts}
+        for bar in dataset.bars:
+            if bar.secid in days:
+                days[bar.secid].add(bar.start.astimezone(MOSCOW).date())
+        for event in dataset.settlements:
+            days[event.secid].add(event.ts.astimezone(MOSCOW).date())
+        for event in dataset.rolls:
+            day = event.ts.astimezone(MOSCOW).date()
+            days[event.old].add(day)
+            days[event.new].add(day)
+        for ticker, dates in sorted(days.items()):
+            if not dates:
+                raise ValueError(f"{FORTS_FROZEN}: {ticker}: no dated bars or events")
+            start, end = min(dates), max(dates)
+            spec = load_forts_specs([ticker], start=start, end=end)[ticker]
+            if instruments.get(ticker) != spec:
+                raise ValueError(f"{FORTS_FROZEN}: {ticker}, {start}..{end}: supplied terms differ")
     validation = validation_report(config, cpcv, pbo)
     adv = {(ticker, day): value for ticker, day, value in dataset.adv}
     if profile is None:

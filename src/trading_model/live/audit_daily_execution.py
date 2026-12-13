@@ -10,7 +10,8 @@ from datetime import date, timedelta
 from zipfile import ZipFile, is_zipfile
 
 from .common import LIVE, MOSCOW, atomic_json, finish, read_rows, session_day, timestamp
-from .tinvest_client import BrokerError, TInvest
+from .preflight import open_client
+from .tinvest_client import BrokerError
 
 
 def parse_tape(payload, ticker, day):
@@ -117,7 +118,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--date", type=date.fromisoformat, default=session_day())
     args = parser.parse_args()
-    with TInvest.from_env() as client:
+    with open_client("public_l2") as client:
         return finish(*audit(client, args.date, {}))
 
 
