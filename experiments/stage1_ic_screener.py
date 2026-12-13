@@ -21,6 +21,7 @@ from trading_model.stage1 import (
     lag,
     residual,
     returns,
+    stage1_gate,
     summarize,
     trailing,
 )
@@ -155,15 +156,12 @@ def evaluate(agm, allow_partial=False, *, warmup_start=WARMUP_START):
         if signal is None:
             continue
         metrics = {str(n): summarize(signal, targets[n], dates, members, control) for n in HORIZONS}
-        main = metrics[str(SPECS[hyp])]
-        ic, icir = main["rank_ic"], main["icir"]
-        cover = sum(value["quintile_days"] >= 20 for value in main["annual"].values())
-        monotone = sum(value["monotone"] for value in main["annual"].values())
-        passed = ic is not None and abs(ic) >= 0.025 and icir is not None and icir >= 0.30 and monotone >= 3
-        status = ("insufficient_coverage" if cover < 3 else
-                  f"diagnostic_{price_basis}" if price_basis != "adjusted" else "pass" if passed else "kill")
+        gates = stage1_gate(metrics[str(SPECS[hyp])])
+        status = ("insufficient_coverage" if gates["covered_years"] < 3 else
+                  f"diagnostic_{price_basis}" if price_basis != "adjusted" else
+                  "pass" if gates["numeric_pass"] else "kill")
         outcome[hyp] = {"status": status, "primary_horizon": SPECS[hyp],
-                        "price_basis": price_basis, "horizons": metrics}
+                        "price_basis": price_basis, "horizons": metrics, "gates": gates}
     return outcome
 
 

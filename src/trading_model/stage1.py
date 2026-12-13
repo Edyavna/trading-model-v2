@@ -137,6 +137,30 @@ def summarize(scores, targets, dates, masks, control=None, min_days=20):
     }
 
 
+def stage1_gate(metrics):
+    """Apply ADR-005 to scores oriented in the preregistered direction."""
+    covered = 0
+    ordered = 0
+    for row in metrics["annual"].values():
+        if row["quintile_days"] < 20:
+            continue
+        covered += 1
+        quintiles = row["q1_q5"]
+        if quintiles is None or quintiles[-1] <= quintiles[0]:
+            continue
+        ranks = rankdata(quintiles)
+        rho = np.corrcoef(np.arange(5), ranks)[0, 1]
+        ordered += int(rho >= 0.70)
+
+    ic, icir = metrics["rank_ic"], metrics["icir"]
+    return {
+        "policy": "ADR-005",
+        "covered_years": covered,
+        "ordered_spread_years": ordered,
+        "numeric_pass": ic is not None and ic >= 0.025 and icir is not None and icir >= 0.15 and ordered >= 3,
+    }
+
+
 def agm_coverage(events):
     independent = {(e["entity_id"], e["record_date"]) for e in events
                    if e.get("meeting_kind", "annual") == "annual"

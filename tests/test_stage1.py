@@ -100,3 +100,21 @@ def test_price_inputs_warm_up_after_reopening_and_keep_pre_evaluation_targets_mi
     assert screener.price_inputs(warmup_start="2022-04-01")[0][0] == "2022-04-01"
     with pytest.raises(ValueError, match="warmup_start"):
         screener.price_inputs(warmup_start="2022-03-27")
+
+
+@pytest.mark.parametrize(("ic", "icir", "q", "days", "passes"), [
+    (0.025, 0.15, [0, 2, 1, 3, 4], 20, True),
+    (0.025, 0.15, [0, 3, 2, 1, 4], 20, False),
+    (0.025, 0.15, [0, 2, 3, 1, 4], 20, True),
+    (0.0249, 0.15, [0, 2, 1, 3, 4], 20, False),
+    (0.025, 0.149, [0, 2, 1, 3, 4], 20, False),
+    (-0.025, -0.15, [0, 2, 1, 3, 4], 20, False),
+    (0.025, 0.15, [1, 0, 2, 3, 1], 20, False),
+    (0.025, 0.15, [0, 4, 3, 2, 1], 20, False),
+    (0.025, 0.15, [0, 2, 1, 3, 4], 19, False),
+])
+def test_prospective_stage1_gate(ic, icir, q, days, passes):
+    from trading_model.stage1 import stage1_gate
+
+    annual = {year: {"quintile_days": days, "q1_q5": q} for year in ("2022", "2023", "2024")}
+    assert stage1_gate({"rank_ic": ic, "icir": icir, "annual": annual})["numeric_pass"] == passes

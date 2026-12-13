@@ -12,4 +12,5 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --locked --extra dev
       - run: uv run --locked python scripts/sync_registry.py
+      - run: git diff --exit-code
       - run: uv run --locked --extra dev python scripts/verify_all.py --metadata-only

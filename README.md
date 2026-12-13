@@ -23,8 +23,8 @@ uv run --locked --extra dev ruff check src tests
 Из корня v2 в PowerShell. Если сертификат MOEX уже установлен в системе, параметр `--ca-file` можно опустить.
 
 ```powershell
-uv run --locked python scripts/collectors/download_moex_daily_universe.py --ca-file C:/projects/ml-geek/Russian_Trusted_Root_CA.cer
-uv run --locked python scripts/collectors/download_forts_daily.py --ca-file C:/projects/ml-geek/Russian_Trusted_Root_CA.cer
+uv run --locked python scripts/collectors/download_moex_daily_universe.py --ca-file configs/Russian_Trusted_Root_CA.cer
+uv run --locked python scripts/collectors/download_forts_daily.py --ca-file configs/Russian_Trusted_Root_CA.cer
 uv run --locked python scripts/collectors/build_forts_tables.py
 uv run --locked python scripts/collectors/build_verified_dividends.py
 uv run --locked python scripts/collectors/check_daily_data.py

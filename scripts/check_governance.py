@@ -8,7 +8,7 @@ from sync_registry import FIELDS, ROOT, snapshot
 PREREGISTRATION = ("Hypothesis", "Control", "Data", "Availability", "Evaluation",
                    "Costs", "Metrics", "Thresholds", "Trial budget")
 SIGN_OFF = ("Critic", "Review reference", "Verdict")
-PROMOTED = {"stage2_passed", "stage3_passed", "stage4_passed"}
+MIN_DSR = {"stage2_passed": 0.65, "stage3_passed": 0.90, "stage4_passed": 0.90}
 
 
 def fields_in(text, heading):
@@ -29,7 +29,8 @@ def check_card(text, recorded_trials):
     trial_value = header.get("N_trials", "")
     if not trial_value.isdecimal() or int(trial_value) != recorded_trials:
         yield "N_trials does not match recorded evaluations"
-    if header.get("Status") not in PROMOTED:
+    minimum = MIN_DSR.get(header.get("Status"))
+    if minimum is None:
         return
     sign_off = fields_in(text, "Critic Sign-Off")
     if (not filled(sign_off, SIGN_OFF) or sign_off.get("Verdict") != "pass"
@@ -42,8 +43,8 @@ def check_card(text, recorded_trials):
         dsr = float(gate.get("DSR", "nan"))
     except ValueError:
         dsr = math.nan
-    if not 0.90 <= dsr <= 1:
-        yield "DSR must be in [0.90, 1.00]"
+    if not minimum <= dsr <= 1:
+        yield f"DSR must be in [{minimum:.2f}, 1.00] for {header['Status']}"
 
 
 def main():

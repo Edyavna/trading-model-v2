@@ -18,6 +18,7 @@ from trading_model.stage1 import (
     rank_day,
     residual,
     returns,
+    stage1_gate,
     summarize,
     trailing,
 )
@@ -41,15 +42,6 @@ def skewness(values, axis):
     centered = values - values.mean(axis=axis, keepdims=True)
     scale = np.sqrt(np.mean(centered**2, axis=axis))
     return np.mean(centered**3, axis=axis) / np.where(scale > 0, scale**3, np.nan)
-
-
-def gate(metrics):
-    years = sum(row["monotone"] for row in metrics["annual"].values())
-    covered = sum(row["quintile_days"] >= 20 for row in metrics["annual"].values())
-    return dict(monotone_years=years, covered_years=covered,
-                numeric_pass=bool(metrics["rank_ic"] is not None and metrics["rank_ic"] >= .025
-                                  and metrics["icir"] is not None and metrics["icir"] >= .30
-                                  and years >= 3))
 
 
 def observed_returns(series, horizon):
@@ -86,7 +78,7 @@ def asset_results(days, stocks, opening, turnover, market, market_open, membersh
         by_horizon = {str(h): summarize(signal, direction * targets[h], days, membership, control)
                       for h in HORIZONS}
         metrics = by_horizon[str(horizon)]
-        gates = gate(metrics)
+        gates = stage1_gate(metrics)
         status = ("insufficient_coverage" if gates["covered_years"] < 3 else
                   "diagnostic_partial_adjustment" if basis != "adjusted" else
                   "pass" if gates["numeric_pass"] else "kill")
@@ -135,7 +127,8 @@ def macro_pair(days, oil, rgbi):
                    control_rank_ic=pooled[2] if pooled else None, monthly_ic_count=len(monthly),
                    icir=float(np.mean(monthly) / sd) if sd > 0 else None, annual=annual)
     return dict(status="diagnostic_time_series", evaluated=pooled is not None,
-                primary_horizon=horizon, metrics=metrics, gates=gate(metrics))
+                primary_horizon=horizon, metrics=metrics,
+                gates=dict(numeric_pass=False, reason="time_series_diagnostic"))
 
 
 def momentum_controls(days, stock, opening, market, market_open, membership, basis):
@@ -148,7 +141,7 @@ def momentum_controls(days, stock, opening, market, market_open, membership, bas
     for key, scores, control in (("H-018", r20, r60), ("H-019", r60, r20)):
         metrics = summarize(scores, target, days, membership, control)
         results[key] = dict(status="diagnostic_retrospective_control", evaluated=metrics["days"] > 0,
-                            price_basis=basis, primary_horizon=10, metrics=metrics, gates=gate(metrics))
+                            price_basis=basis, primary_horizon=10, metrics=metrics, gates=stage1_gate(metrics))
     return results
 
 
