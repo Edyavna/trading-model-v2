@@ -2,12 +2,12 @@
 import math
 
 import numpy as np
+from scipy.integrate import quad
 from scipy.stats import kurtosis, norm, skew
 
 from .types import MOSCOW
 
 TRADING_DAYS = 252
-EULER = 0.5772156649015329
 
 
 def sharpe(returns):
@@ -36,12 +36,17 @@ def psr(returns, benchmark_daily=0.):
 
 
 def deflated_threshold(n_eff, trial_sharpe_std_daily):
-    if n_eff < 1 or trial_sharpe_std_daily < 0:
+    if (not math.isfinite(n_eff) or not math.isfinite(trial_sharpe_std_daily)
+            or n_eff < 1 or trial_sharpe_std_daily < 0):
         raise ValueError("Invalid trial statistics")
-    if n_eff == 1:
+    if n_eff == 1 or trial_sharpe_std_daily == 0:
         return 0.
-    return float(trial_sharpe_std_daily * ((1 - EULER) * norm.ppf(1 - 1 / n_eff)
-                                         + EULER * norm.ppf(1 - 1 / (n_eff * math.e))))
+
+    def tail_difference(x):
+        return -math.expm1(n_eff * norm.logcdf(x)) - math.exp(n_eff * norm.logsf(x))
+
+    expected_maximum, _ = quad(tail_difference, 0, np.inf, epsabs=1e-11)
+    return trial_sharpe_std_daily * expected_maximum
 
 
 def dsr(returns, n_eff, trial_sharpe_std_daily):
@@ -130,7 +135,7 @@ def _cagr(ratio, days):
     return float(ratio**(365 / days) - 1) if days > 0 and ratio > 0 else None
 
 
-def summarize(result, *, n_eff=1., trial_sharpe_std_daily=None, seed=0):
+def summarize(result, *, n_eff=1., trial_sharpe_std_daily=None, seed=0, bootstrap_block_sessions=5):
     daily = daily_rows(result)
     initial = result.initial_capital
     equity = np.array([initial, *(row["equity"] for row in daily)])
@@ -159,7 +164,8 @@ def summarize(result, *, n_eff=1., trial_sharpe_std_daily=None, seed=0):
         excess_calmar=excess_cagr / excess_dd if excess_dd and excess_cagr is not None else None,
         max_drawdown=float(dd), psr_0=psr(returns), dsr=dsr(returns, n_eff, trial_sharpe_std_daily),
         min_track_record_sessions=minimum_track_record(returns),
-        block_bootstrap_95ci=stationary_bootstrap(returns, seed=seed),
+        block_bootstrap_95ci=stationary_bootstrap(returns, seed=seed, block=bootstrap_block_sessions),
+        bootstrap_block_sessions=bootstrap_block_sessions,
         n_eff=n_eff, turnover_rub=sum(fill.notional for _, fill, _ in result.fills),
         regime_excess=by_year,
     )

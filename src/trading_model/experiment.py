@@ -4,6 +4,7 @@ import json
 import re
 from collections import Counter, defaultdict
 from dataclasses import asdict, dataclass, replace
+from datetime import datetime, time
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -20,6 +21,7 @@ from .execution import (
 )
 from .metrics import breakeven_extra_bps, concentration, daily_rows, summarize
 from .types import MOSCOW
+from .validation import probability_of_backtest_overfitting
 
 STAMP = pl.Datetime("us", "UTC")
 TRADE_SCHEMA = {
@@ -29,6 +31,8 @@ TRADE_SCHEMA = {
     "observed_at": STAMP, "exit_reason": pl.String, "borrow_fee_rub": pl.Float64,
     "dividend_rub": pl.Float64, "variation_margin_rub": pl.Float64,
     "funding_rub": pl.Float64, "net_pnl_rub": pl.Float64, "scenario": pl.String,
+    "status": pl.String, "remaining_qty": pl.Int64, "terminal_price": pl.Float64,
+    "unrealized_rub": pl.Float64,
 }
 FILL_SCHEMA = {
     "ts": STAMP, "signal_ts": STAMP, "secid": pl.String, "qty": pl.Int64, "price": pl.Float64,
@@ -50,10 +54,14 @@ class ExperimentConfig:
     data_manifest_sha256: str | None = None
     robustness: bool = True
     stress_calibration: bool = False
+    bootstrap_block_sessions: int = 5
+    validate_cpcv: bool = False
+    validate_pbo: bool = False
 
     def __post_init__(self):
         if (not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", self.run_id)
                 or self.hypothesis is not None and not re.fullmatch(r"H-\d{3}", self.hypothesis)
+                or type(self.bootstrap_block_sessions) is not int or self.bootstrap_block_sessions < 1
                 or not 1 <= self.n_eff <= self.n_trials):
             raise ValueError("Invalid run identity or trial count")
 
@@ -74,14 +82,44 @@ def manifest_hash(path=Path("data/manifest.json")):
 def trade_rows(result):
     states = {}
     trades = []
-    flows = iter(sorted(result.cashflows, key=lambda row: row[0]))
-    event = next(flows, None)
+    events = [(ts, 1, (ticker, kind, cash)) for ts, ticker, kind, cash in result.cashflows]
+    for split in result.trade_splits:
+        stamp = datetime.combine(split.effective, time(), MOSCOW)
+        events.append((stamp, 0, split))
+    flow = iter(sorted(events, key=lambda row: row[:2]))
+    event = next(flow, None)
+
+    def advance(through):
+        nonlocal event
+        while event is not None and event[0] <= through:
+            _, priority, payload = event
+            if priority == 0:
+                row = states.get(payload.secid)
+                if row is not None:
+                    ratio = payload.new_shares / payload.old_shares
+                    row["remaining"] = row["remaining"] * payload.new_shares // payload.old_shares
+                    row["exit_units"] *= ratio
+            else:
+                ticker, kind, cash = payload
+                if ticker in states and kind in {"borrow", "dividend", "variation_margin", "funding"}:
+                    states[ticker]["cashflows"][kind] += cash
+            event = next(flow, None)
+
+    def finish(row, *, ts=None, observed=None, reason=None, terminal=None):
+        cashflows = row.pop("cashflows")
+        qty, exit_units = row.pop("remaining"), row.pop("exit_units")
+        exit_notional = row.pop("exit_notional")
+        unrealized = terminal["unrealized_rub"] if terminal else 0.
+        return dict(row, status="open" if terminal else "closed", remaining_qty=qty,
+                    terminal_price=terminal["price"] if terminal else None, unrealized_rub=unrealized,
+                    exit_price=exit_notional / exit_units if terminal is None else None,
+                    exit_ts=ts, observed_at=observed, exit_reason=reason,
+                    borrow_fee_rub=-cashflows["borrow"], dividend_rub=cashflows["dividend"],
+                    variation_margin_rub=cashflows["variation_margin"], funding_rub=cashflows["funding"],
+                    net_pnl_rub=row["realized_rub"] + unrealized - row["commission_rub"] + sum(cashflows.values()))
+
     for observed, fill, realized in result.fills:
-        while event is not None and event[0] <= fill.ts:
-            _, ticker, kind, cash = event
-            if ticker in states and kind in {"borrow", "dividend", "variation_margin", "funding"}:
-                states[ticker]["cashflows"][kind] += cash
-            event = next(flows, None)
+        advance(fill.ts)
         ticker = fill.secid
         if ticker not in states:
             states[ticker] = dict(
@@ -96,19 +134,47 @@ def trade_rows(result):
         row["spread_impact_rub"] += fill.notional * abs(fill.price - fill.reference) / fill.price
         row["remaining"] += fill.qty
         row["realized_rub"] += realized
-        row["exit_notional"] += abs(fill.qty) * fill.price
-        row["exit_units"] += abs(fill.qty)
+        if row["remaining"] == 0 or row["remaining"] * fill.qty < 0:
+            row["exit_notional"] += abs(fill.qty) * fill.price
+            row["exit_units"] += abs(fill.qty)
         if row["remaining"] == 0:
-            cashflows = row.pop("cashflows")
-            row["exit_price"] = row.pop("exit_notional") / row.pop("exit_units")
-            row.pop("remaining")
-            trade = dict(row, exit_ts=fill.ts, observed_at=observed, exit_reason=fill.reason,
-                         borrow_fee_rub=-cashflows["borrow"], dividend_rub=cashflows["dividend"],
-                         variation_margin_rub=cashflows["variation_margin"], funding_rub=cashflows["funding"],
-                         net_pnl_rub=row["realized_rub"] - row["commission_rub"] + sum(cashflows.values()))
-            trades.append(trade)
-            states.pop(ticker)
+            trades.append(finish(states.pop(ticker), ts=fill.ts, observed=observed, reason=fill.reason))
+    if result.equity:
+        stamp = result.equity[-1].ts
+        advance(stamp)
+        for ticker, terminal in sorted(result.terminal_positions.items()):
+            row = states[ticker]
+            if row["remaining"] != terminal["quantity"]:
+                raise ValueError(f"Trade attribution quantity mismatch: {ticker}")
+            trades.append(finish(row, observed=stamp, terminal=terminal))
     return trades
+
+
+def validation_report(config, cpcv, pbo):
+    report = {}
+    if config.validate_cpcv:
+        if cpcv is None:
+            report["cpcv"] = dict(status="skipped", reason="splitter_labels_calendar_required")
+        else:
+            splitter, labels, calendar = cpcv
+            folds = list(splitter.split(labels, calendar))
+            paths = splitter.paths(folds, labels, calendar)
+            report["cpcv"] = dict(status="pass", folds=len(folds), paths=len(paths),
+                                  test_groups=[list(fold.groups) for fold in folds],
+                                  train_sizes=[len(fold.train) for fold in folds],
+                                  test_sizes=[len(fold.test) for fold in folds])
+    if config.validate_pbo:
+        if pbo is None:
+            report["pbo"] = dict(status="skipped", reason="preregistered_candidates_and_fold_scores_required")
+        else:
+            candidates, train_scores, test_scores = pbo
+            if len(set(candidates)) != len(candidates) or any(
+                len(row) != len(candidates) for matrix in (train_scores, test_scores) for row in matrix
+            ):
+                raise ValueError("PBO scores must correspond to distinct preregistered candidates")
+            report["pbo"] = dict(status="pass", candidates=list(candidates), folds=len(train_scores),
+                                 probability=probability_of_backtest_overfitting(train_scores, test_scores))
+    return report
 
 
 def capacity(evaluate, settings, model, adv):
@@ -155,9 +221,10 @@ def capacity(evaluate, settings, model, adv):
 
 
 def run_experiment(config, factory, dataset, instruments, *, profile=None, observed_spread=None,
-                   profile_source=None, cutoffs=(), output_root=None):
+                   profile_source=None, cutoffs=(), output_root=None, cpcv=None, pbo=None):
     if config.hypothesis and not cutoffs:
         raise ValueError("Registered runs require lookahead cutoffs")
+    validation = validation_report(config, cpcv, pbo)
     adv = {(ticker, day): value for ticker, day, value in dataset.adv}
     if profile is None:
         profile = ExecutionModel.load_profile()
@@ -197,11 +264,20 @@ def run_experiment(config, factory, dataset, instruments, *, profile=None, obser
             result = evaluate(settings)
             rows = trade_rows(result)
             metrics = summarize(result, n_eff=config.n_eff,
-                                trial_sharpe_std_daily=config.trial_sharpe_std_daily, seed=config.seed)
+                                trial_sharpe_std_daily=config.trial_sharpe_std_daily, seed=config.seed,
+                                bootstrap_block_sessions=config.bootstrap_block_sessions)
             metrics.update(concentration(row["net_pnl_rub"] for row in rows))
+            trade_pnl = sum(row["net_pnl_rub"] for row in rows)
+            unrealized = sum(row["unrealized_rub"] for row in rows)
+            nav_pnl = result.equity[-1].close - result.initial_capital
+            metrics.update(trade_net_pnl_rub=trade_pnl, unrealized_pnl_rub=unrealized,
+                           unrealized_share_of_nav_pnl=unrealized / nav_pnl if nav_pnl else None,
+                           nav_pnl_rub=nav_pnl, non_trade_nav_residual_rub=nav_pnl - trade_pnl,
+                           unknown_sector_exposure=result.counters["unknown_sector_exposure"])
+            n_open = sum(row["status"] == "open" for row in rows)
             results[label] = dict(metrics, counters=result.counters, unresolved=result.unresolved,
                                   accounting=result.accounting,
-                                  n_trades=len(rows), n_signals=len(result.signals))
+                                  n_trades=len(rows) - n_open, n_open_trades=n_open, n_signals=len(result.signals))
             equity.extend(dict(row, scenario=label) for row in daily_rows(result))
             trades.extend(dict(row, scenario=label) for row in rows)
             executions.extend(dict(asdict(fill), observed_at=observed, realized_rub=pnl, scenario=label)
@@ -230,7 +306,7 @@ def run_experiment(config, factory, dataset, instruments, *, profile=None, obser
             stress_settings = replace(base_settings, execution=replace(base_settings.execution,
                                                                         l2_slippage_quantile="p90"))
             base["stress_calibration"] = capacity_report(stress_settings, STRESS_CALIBRATION)
-    report = dict(run_id=config.run_id, config=asdict(config), scenarios=results,
+    report = dict(run_id=config.run_id, config=asdict(config), scenarios=results, validation=validation,
                   instruments={ticker: asdict(spec) for ticker, spec in sorted(instruments.items())},
                   lookahead="pass" if cutoffs else "not_run")
     if config.hypothesis:

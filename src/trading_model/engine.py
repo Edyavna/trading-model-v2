@@ -1,5 +1,5 @@
 """Deterministic event loop shared by development backtests."""
-from collections import defaultdict, deque
+from collections import Counter, defaultdict, deque
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, time
@@ -9,7 +9,7 @@ from numbers import Integral
 from statistics import median
 
 from .accounting import AccountingConfig, PortfolioLedger
-from .allocator import AllocationConfig, PortfolioAllocator
+from .allocator import AllocationConfig, PortfolioAllocator, known_sector
 from .data_view import MarketIndex, PointInTimeMarketView
 from .execution import ExecutionConfig, ExecutionModel
 from .types import MOSCOW, OrderIntent, Signal
@@ -58,6 +58,8 @@ class BacktestResult:
     unresolved: dict
     initial_capital: float
     accounting: dict = field(default_factory=dict)
+    terminal_positions: dict = field(default_factory=dict)
+    trade_splits: tuple = ()
 
 
 @dataclass(slots=True)
@@ -170,9 +172,10 @@ class BacktestEngine:
             for ticker, bar in bars.items():
                 if ledger.quantity(ticker) and bar.tradable and bar.start == start:
                     ledger.marks[ticker] = bar.open
+            book.bar_numbers.update(bars.keys())
             book.refresh_margin(start)
-            book.execute_pending(number, bars, index)
-            worst = book.mark_and_exit(number, bars)
+            book.execute_pending(bars, index)
+            worst = book.mark_and_exit(bars)
             book.reduce_margin(bars)
             book.apply_events(ts, number)
             book.refresh_margin(ts)
@@ -187,7 +190,7 @@ class BacktestEngine:
                 book.signals.extend((ts, signal) for signal in signals)
                 for order in self.allocator.orders(ctx, signals, ledger, ledger.instruments, book.pending):
                     if order.signal.secid not in book.delisted:
-                        book.pending[order.signal.secid] = number + self.config.execution.signal_delay_bars, order
+                        book.pending[order.signal.secid] = book.bar_numbers[order.signal.secid] + self.config.execution.signal_delay_bars, order
             book.observe_bars(bars.values())
             snapshot(ts, worst)
         apply_cash_quotes(datetime.combine(ledger.day, time.max, MOSCOW), number)
@@ -213,8 +216,17 @@ class BacktestEngine:
                         lqdt_realized_rub=ledger.lqdt_realized_rub, lqdt_fees_rub=ledger.lqdt_fees_rub,
                         final_margin_shortfall_rub=ledger.maintenance_shortfall(),
                         pending_orders=len(book.pending))
+        sectors = PointInTimeMarketView(index, book.equity[-1].ts).sectors()
+        terminal = {}
+        for ticker, position in ledger.positions.items():
+            spec, mark = ledger.instruments[ticker], ledger.marks[ticker]
+            terminal[ticker] = dict(quantity=position.qty, price=mark,
+                                    unrealized_rub=position.qty * (mark - position.basis) * spec.multiplier)
+        counters["unknown_sector_exposure"] = sum(
+            abs(row["quantity"] * row["price"] * ledger.instruments[t].multiplier)
+            for t, row in terminal.items() if known_sector(sectors, t) is None)
         return BacktestResult(book.signals, book.fills, book.equity, ledger.cashflows, counters,
-                              ledger.quantities(), self.config.accounting.target_aum_rub, ledger.tariff_summary())
+                              ledger.quantities(), self.config.accounting.target_aum_rub, ledger.tariff_summary(), terminal, tuple(book.trade_splits))
 
 
 class _Simulation:
@@ -226,7 +238,9 @@ class _Simulation:
         self.pending = {}
         self.protection = {}
         self.split_dates = {}
-        self.sigma = {}
+        self.bar_numbers = Counter()
+        self.ranges = {}
+        self.trade_splits = []
         self.last_bar = {}
         self.last_tradable = {}
         self.opening_samples = {}
@@ -276,6 +290,7 @@ class _Simulation:
             return
         ticker = event.secid
         self.split_dates[ticker] = event.effective
+        self.trade_splits.append(event)
         if self.pending.pop(ticker, None) is not None:
             self.counters["split_stale_orders_cancelled"] += 1
         self.counters["splits_applied"] += 1
@@ -322,10 +337,11 @@ class _Simulation:
             return
         self.record(fill, row.ts)
         if old_protection:
-            self.protection[row.new] = old_protection
+            self.protection[row.new] = Protection(old_protection.signal, self.bar_numbers[row.new] -
+                (self.bar_numbers[row.old] - old_protection.opened), old_protection.signal_ts)
         else:
             self.protection[row.new] = Protection(Signal(row.new, 1 if qty > 0 else -1, 0, 1),
-                                                  number, row.ts)
+                                                  self.bar_numbers[row.new], row.ts)
 
     def force(self, ts, ticker, qty, price, reason):
         self.record(self.engine.execution.forced(
@@ -344,6 +360,7 @@ class _Simulation:
         lookback = self.engine.execution.config.opening_lookback_sessions
         for bar in bars:
             if self.starts_session(bar):
+                self.ranges.pop(bar.secid, None)
                 self.last_tradable.pop(bar.secid, None)
                 if bar.tradable:
                     samples = self.opening_samples.setdefault(self.opening_slot(bar), deque(maxlen=lookback))
@@ -351,6 +368,8 @@ class _Simulation:
             self.last_bar[bar.secid] = bar
             if bar.tradable:
                 self.last_tradable[bar.secid] = bar
+                ranges = self.ranges.setdefault(bar.secid, deque(maxlen=20))
+                ranges.append((bar.high - bar.low) / bar.open)
 
     def opening_reference(self, bar):
         if self.starts_session(bar):
@@ -362,17 +381,25 @@ class _Simulation:
             return previous.value_rub, (previous.high - previous.low) / previous.open
         return None
 
+    def intraday_sigma(self, bar):
+        if self.starts_session(bar):
+            return 0.
+        ranges = self.ranges.get(bar.secid, ())
+        return median(ranges) if len(ranges) >= 5 else ranges[-1] if ranges else 0.
+
     def fill_bar(self, bar, qty, signal_ts, reason, reference=None, at=None):
         ticker = bar.secid
         spec = self.ledger.instruments[ticker]
         turnover = 0.
-        sigma = self.sigma.get(ticker, 0.)
+        sigma = self.intraday_sigma(bar)
         if qty and bar.tradable and (at is None or at == bar.start):
             opening = self.opening_reference(bar)
             if opening is None:
                 self.counters["missing_opening_reference_orders"] += 1
                 return None
-            turnover, sigma = opening
+            turnover, prior_range = opening
+            if self.starts_session(bar):
+                sigma = prior_range
         return self.engine.execution.market(
             bar, spec, qty, signal_ts, reason=reason, reference=reference,
             sigma=sigma, used_rub=self.used.get(ticker, 0.), at=at,
@@ -395,12 +422,12 @@ class _Simulation:
         gross, net = self.exposures()
         signed = fill.notional if fill.qty > 0 else -fill.notional
         sectors = ctx.sectors()
-        sector = sectors.get(fill.secid)
+        sector = known_sector(sectors, fill.secid)
         used = sum(abs(qty) * self.ledger.marks[ticker] * self.ledger.instruments[ticker].multiplier
-                   for ticker, qty in self.ledger.quantities().items() if sectors.get(ticker) == sector)
+                   for ticker, qty in self.ledger.quantities().items() if known_sector(sectors, ticker) == sector)
         limits_ok = (gross + fill.notional <= equity * cfg.max_gross_exposure
                      and abs(net + signed) <= equity * cfg.max_net_exposure
-                     and used + fill.notional <= equity * cfg.max_sector_exposure)
+                     and (sector is None or used + fill.notional <= equity * cfg.max_sector_exposure))
         if not limits_ok:
             return False
         if self.ledger.can_open(fill):
@@ -409,15 +436,16 @@ class _Simulation:
             self.ledger.request_lqdt_cash(fill.notional + fill.commission + self.ledger.cash_reserve())
         return False
 
-    def execute_pending(self, number, bars, index):
+    def execute_pending(self, bars, index):
         self.used.clear()
         for ticker, state in list(self.protection.items()):
-            if (number >= state.opened + state.signal.horizon_bars and ticker not in self.pending):
-                self.pending[ticker] = number, OrderIntent(state.signal_ts, state.signal, 0)
+            clock = self.bar_numbers[ticker]
+            if ticker in bars and clock >= state.opened + state.signal.horizon_bars and ticker not in self.pending:
+                self.pending[ticker] = clock, OrderIntent(state.signal_ts, state.signal, 0)
         orders = sorted(self.pending.items(), key=lambda item: (
             item[1][1].target_qty != 0, -abs(item[1][1].signal.score), item[0]))
         for ticker, (due, order) in orders:
-            if number < due:
+            if ticker not in bars or self.bar_numbers[ticker] < due:
                 continue
             current = self.ledger.quantity(ticker)
             qty = order.target_qty - current
@@ -449,7 +477,7 @@ class _Simulation:
                 continue
             self.book_fill(fill, bar, qty)
             if not closing:
-                self.protection[ticker] = Protection(order.signal, number, order.ts)
+                self.protection[ticker] = Protection(order.signal, self.bar_numbers[ticker], order.ts)
             elif not self.ledger.quantity(ticker):
                 self.pending.pop(ticker)
                 self.protection.pop(ticker, None)
@@ -495,7 +523,7 @@ class _Simulation:
             self.book_fill(fill, bar, qty)
             self.ledger.marks[ticker] = bar.close
 
-    def mark_and_exit(self, number, bars):
+    def mark_and_exit(self, bars):
         ledger = self.ledger
         stops = []
         adverse = {}
@@ -528,11 +556,10 @@ class _Simulation:
                 self.protection.pop(bar.secid, None)
                 self.pending.pop(bar.secid, None)
             elif fill.reason == "stop":
-                self.pending[bar.secid] = number + 1, OrderIntent(state.signal_ts, state.signal, 0)
+                self.pending[bar.secid] = self.bar_numbers[bar.secid] + 1, OrderIntent(state.signal_ts, state.signal, 0)
         for ticker, bar in bars.items():
             if bar.tradable:
                 ledger.marks[ticker] = bar.close
-                self.sigma[ticker] = (bar.high - bar.low) / bar.open
         return worst
 
 

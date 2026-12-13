@@ -107,12 +107,27 @@ class PurgedCPCV:
         """One OOS prediction per calendar group in each assembled path."""
         calendar = _calendar(sessions, labels)
         blocks = [set(block) for block in np.array_split(np.array(calendar), self.n_groups)]
-        per_group = [[] for _ in blocks]
+        expected = set(combinations(range(self.n_groups), self.test_groups))
+        indexed = {}
         for fold_index, fold in enumerate(folds):
-            for group in fold.groups:
+            if fold.groups not in expected or fold.groups in indexed:
+                raise ValueError(f"CPCV invalid or duplicate combination: {fold.groups}")
+            indexed[fold.groups] = (fold_index, fold)
+        missing = sorted(expected - indexed.keys())
+        if missing:
+            raise ValueError(f"CPCV missing combinations: {missing}")
+        per_group = [[] for _ in blocks]
+        for groups, (fold_index, fold) in sorted(indexed.items()):
+            if not fold.train or not fold.test:
+                raise ValueError(f"CPCV combination {groups}: empty train or test")
+            if any(not 0 <= i < len(labels) for i in (*fold.train, *fold.test)):
+                raise ValueError(f"CPCV combination {groups}: label index out of bounds")
+            for group in groups:
                 subset = tuple(i for i in fold.test if labels[i].session in blocks[group])
+                if not subset:
+                    raise ValueError(f"CPCV combination {groups}: empty test segment for group {group}")
                 per_group[group].append((fold_index, subset))
-        return tuple(tuple(path) for path in zip(*per_group, strict=True))
+        return tuple(zip(*per_group, strict=True))
 
 
 def _check_horizon(labels, sessions: tuple[date, ...], limit):
