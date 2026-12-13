@@ -22,6 +22,7 @@ MIN_DSR = {"stage2_passed": 0.65, "stage3_passed": 0.90, "stage4_passed": 0.90}
 
 
 def fields_in(text, heading):
+    text = text.replace("\r\n", "\n")
     section = re.search(rf"(?m)^## {re.escape(heading)}\s*\n(.*?)(?=^#|\Z)", text, re.S | re.M)
     return dict(re.findall(r"(?m)^- ([^:\n]+): *([^\n]+)$", section[1])) if section else {}
 
