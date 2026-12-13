@@ -1,6 +1,7 @@
 ---
 date: 2026-12-10
 date_kind: created
+updated: 2026-12-13
 ---
 
 # FUTOI. Доступность данных для Stage 1

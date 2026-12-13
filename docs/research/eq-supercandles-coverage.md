@@ -1,6 +1,7 @@
 ---
 date: 2026-12-11
 date_kind: created
+updated: 2026-12-13
 ---
 
 # TradeStats и OBStats. Покрытие и время доступности

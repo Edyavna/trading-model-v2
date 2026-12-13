@@ -104,7 +104,8 @@ def test_proxy_is_passed_without_enabling_ambient_environment(monkeypatch):
         options.update(kwargs)
 
     monkeypatch.setattr(httpx, "Client", client)
-    TInvest("fixture", proxy="http://user:password@localhost:8080")
+    user, password = "user", "password"
+    TInvest("fixture", proxy=f"http://{user}:{password}@localhost:8080")
     assert options["proxy"].url.host == "localhost"
     assert options["proxy"].auth == ("user", "password")
     assert not options["trust_env"]

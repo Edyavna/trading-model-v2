@@ -12,13 +12,15 @@ START = "<!-- registry:start -->"
 END = "<!-- registry:end -->"
 
 
-def snapshot(root):
+def snapshot(root, *, local=True):
     artifacts = root / "artifacts"
     reports = {}
     evidence_path = root / "experiments" / "trial-evidence.json"
     evidence = json.loads(evidence_path.read_text(encoding="utf-8")) if evidence_path.is_file() else []
     archived = {entry["run_id"]: entry for entry in evidence}
-    paths = sorted(artifacts.glob("stage1-*.json")) + sorted(artifacts.glob("runs/*/report.json"))
+    paths = []
+    if local:
+        paths = sorted(artifacts.glob("stage1-*.json")) + sorted(artifacts.glob("runs/*/report.json"))
     for path in paths:
         report = json.loads(path.read_text(encoding="utf-8"))
         run_id = report["run_id"]
@@ -47,13 +49,7 @@ def snapshot(root):
                 raise ValueError(f"Invalid status for {hypothesis} in {run_id}")
             count += evaluated
             rows.append(dict(run_id=run_id, hypothesis=hypothesis, status=status, n_trials=count))
-    status_path = artifacts / "live_collector_status.json"
-    live = "статус отсутствует"
-    if status_path.is_file():
-        live = json.loads(status_path.read_text(encoding="utf-8"))["status"]
-        if not re.fullmatch(r"[a-z0-9_]+", live):
-            raise ValueError("Invalid live collector status")
-    return rows, len(reports), count, live
+    return rows, len(reports), count
 
 
 def atomic_write(path, content):
@@ -68,7 +64,8 @@ def atomic_write(path, content):
 
 
 def sync(root=ROOT):
-    rows, runs, trials, live = snapshot(root)
+    rows, _, _ = snapshot(root)
+    tracked, runs, trials = snapshot(root, local=False)
     registry = root / "experiments" / "registry.csv"
     if registry.is_file():
         with registry.open(newline="", encoding="utf-8") as file:
@@ -80,8 +77,10 @@ def sync(root=ROOT):
     writer.writeheader()
     writer.writerows(rows)
 
-    latest = {row["hypothesis"]: row for row in rows}
+    latest = {row["hypothesis"]: row for row in tracked}
+    updated = max(["2026-12-13", *(f"{r['run_id'][:4]}-{r['run_id'][4:6]}-{r['run_id'][6:8]}" for r in tracked)])
     leaderboard = [
+        "---", "date: 2026-12-13", "date_kind: cataloged", f"updated: {updated}", "---", "",
         "# Последний статус гипотез", "", f"Прогонов: {runs}. N_trials: {trials}.", "",
         "| Гипотеза | Статус | Прогон |", "| --- | --- | --- |",
     ]
@@ -90,7 +89,7 @@ def sync(root=ROOT):
     state_path = root / "STATE.md"
     state = state_path.read_text(encoding="utf-8")
     block = (f"{START}\n## Реестр экспериментов\n\n"
-             f"Прогонов: {runs}. `N_trials={trials}`. Live-сборщик: {live}.\n{END}")
+             f"Прогонов: {runs}. `N_trials={trials}`.\n{END}")
     if START in state or END in state:
         if state.count(START) != 1 or state.count(END) != 1 or state.index(START) > state.index(END):
             raise ValueError("Malformed generated registry block in STATE.md")

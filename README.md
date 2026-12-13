@@ -1,7 +1,7 @@
 ---
 date: 2026-12-10
 date_kind: created
-updated: 2026-12-11
+updated: 2026-12-13
 ---
 
 # ML Geek v2
@@ -41,3 +41,11 @@ uv run --locked python experiments/stage1_ic_screener.py
 ## Единый бэктест
 
 [Инструкция шага 2.2](docs/research/step22-backtest-engine.md) описывает интерфейсы, исполнение, бухгалтерию и приёмку.
+
+## Навигация и приёмка
+
+Начните с [конституции](AGENTS.md), затем выберите [окружение](docs/playbooks/01.md), [данные](docs/playbooks/02.md), [движок](docs/playbooks/03.md), [исполнение](docs/playbooks/04.md) или [модель](docs/playbooks/05.md). См. [ADR](docs/adr/), [роли](docs/roles/) и [правила](rules.md).
+
+Настройки перечислены в [.env.example](.env.example). Для прокси задайте `TINVEST_HTTPS_PROXY` в окружении. Локальная диагностика — `python -m trading_model.live.preflight public_l2`. Сетевую пробу согласуйте отдельно. Live L2 и Paper заблокированы. FORTS заморожен до получения датированных спецификаций. Команды сбора и новых прогонов выше требуют согласования.
+
+После инженерного аудита выполните `python scripts/verify_all.py`, затем `python scripts/sync_registry.py` и `git diff --exit-code` после индексации ожидаемых правок. Для проверки синхронности задайте `--diff-base <ref>` у verify_all. Чистый клон проверяется по trial-evidence.json. Для локальных прогонов нужен CSV от sync_registry. Исторические пути артефактов относятся к конкретным запускам, повтор создаёт другой ID.

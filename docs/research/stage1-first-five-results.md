@@ -1,11 +1,12 @@
 ---
 date: 2026-12-10
 date_kind: created
+updated: 2026-12-13
 ---
 
 # Первый диагностический прогон Stage 1
 
-[Протокол](stage1-first-five.md) · [Локальный результат](../../artifacts/stage1-20261210T155758848446Z.json) · [Реестр](../../experiments/registry.csv) · [Проверка данных](../../data/processed/data_quality_report.json)
+[Протокол](stage1-first-five.md) · Локальный результат — `artifacts/stage1-20261210T155758848446Z.json` (генератор `python experiments/stage1_ic_screener.py`) · Реестр — `experiments/registry.csv` (генератор `python scripts/sync_registry.py`) · Проверка данных — `data/processed/data_quality_report.json` (генератор `python scripts/collectors/check_daily_data.py`)
 
 Запуск `20261210T155758848446Z`, 5,87 с. Сессии оценки находятся внутри 2022-06-01–2025-12-31. 2022 — неполный год с прогревом. Rank IC и ICIR рассчитаны на нескорректированных ценах и имеют диагностический статус. Пять записей в реестре, `N_trials=4`: H-005 остановлена до вычисления метрики. Никто не прошёл Gate.
 
@@ -33,7 +34,7 @@ date_kind: created
 Продолжение: [бесплатные корпоративные данные и диагностический повтор](stage1-public-data-followup.md) проверяют, как меняется тот же набор факторов после частичной коррекции данных.
 ## Повтор на витрине 0.3.0
 
-12 декабря 2026 года выполнен один повтор с прежними формулами, контрольными сигналами, горизонтами и порогами. Команда из корня проекта: `.venv/Scripts/python.exe experiments/stage1_ic_screener.py --allow-partial-adjustment`. Время 5,75 с. [Артефакт запуска с хешами, IC decay и Q1–Q5](../../artifacts/runs/20261212T063444716528Z/report.json) · [Протокол](stage1-first-five.md) · [Приёмка входных данных](h005-coverage-followup.md#итог-дневной-приёмки-акций)
+12 декабря 2026 года выполнен один повтор с прежними формулами, контрольными сигналами, горизонтами и порогами. Команда из корня проекта: `.venv/Scripts/python.exe experiments/stage1_ic_screener.py --allow-partial-adjustment`. Время 5,75 с. Артефакт запуска с хешами, IC decay и Q1–Q5 — `artifacts/runs/20261212T063444716528Z/report.json` (генератор `python experiments/stage1_ic_screener.py --allow-partial-adjustment`) · [Протокол](stage1-first-five.md) · [Приёмка входных данных](h005-coverage-followup.md#итог-дневной-приёмки-акций)
 
 | Гипотеза | Rank IC | Контроль | ICIR | Rank IC за 2022 / 2023 / 2024 / 2025 | Дни с квинтилями по годам |
 | --- | ---: | ---: | ---: | --- | --- |

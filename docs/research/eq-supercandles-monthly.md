@@ -1,6 +1,7 @@
 ---
 date: 2026-12-11
 date_kind: created
+updated: 2026-12-13
 ---
 
 # Доступность SuperCandles к следующему открытию

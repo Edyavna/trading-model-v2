@@ -1,11 +1,12 @@
 ---
 date: 2026-12-10
 date_kind: created
+updated: 2026-12-13
 ---
 
 # Бесплатные корпоративные данные и повтор Stage 1
 
-[Протокол](stage1-first-five.md) · [Первый прогон](stage1-first-five-results.md) · [Повтор на частично скорректированных ценах](../../artifacts/stage1-20261210T161731011548Z.json)
+[Протокол](stage1-first-five.md) · [Первый прогон](stage1-first-five-results.md) · Повтор на частично скорректированных ценах — `artifacts/stage1-20261210T161731011548Z.json` (генератор `python experiments/stage1_ic_screener.py --allow-partial-adjustment`)
 
 ## Покрытие
 

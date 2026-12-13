@@ -28,6 +28,7 @@ def test_dsr_promotion_boundary(monkeypatch, status, dsr, passes):
 - Verdict: pass
 ## Validation
 - Lookahead: pass
+- PSR: 0.90
 - DSR: {dsr}
 """
     assert (not list(governance.check_card(card, 1))) == passes
