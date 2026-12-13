@@ -87,10 +87,42 @@ def download(job):
     return result
 
 
+def freeze_h021_input():
+    relative = "data/processed/algopack/eq/2025-h021-daily.json"
+    manifest = json.loads((ROOT / "data/manifest.json").read_bytes())
+    entries = [entry for entry in manifest["files"] if entry["path"] == relative]
+    if len(entries) != 1:
+        raise ValueError(f"Expected one manifest entry for {relative}")
+    source = OUT.with_name("eq-top40-values-2025") / "daily.json"
+    payload = source.read_bytes()
+    if hashlib.sha256(payload).hexdigest() != entries[0]["sha256"]:
+        raise ValueError("H-021 cache does not match the frozen manifest hash")
+    destination = ROOT
+    for part in relative.split("/"):
+        destination = destination / part
+        if destination.is_symlink() or destination.is_junction():
+            raise ValueError(f"Linked H-021 destination is forbidden: {destination}")
+    if destination.exists():
+        if destination.read_bytes() != payload:
+            raise ValueError(f"Refusing to overwrite a different {relative}")
+        return
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    pending = destination.with_suffix(".tmp")
+    pending.write_bytes(payload)
+    pending.replace(destination)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--full-year-values", action="store_true")
-    with_values = parser.parse_args().full_year_values
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--full-year-values", action="store_true")
+    mode.add_argument("--freeze-h021-input", action="store_true",
+                      help="Restore the exact H-021 snapshot from the local cache without network access")
+    args = parser.parse_args()
+    if args.freeze_h021_input:
+        freeze_h021_input()
+        return
+    with_values = args.full_year_values
     directory = OUT.with_name("eq-top40-values-2025") if with_values else OUT
     start = "2025-01-01" if with_values else "2025-02-01"
     days = sorted(

@@ -27,6 +27,14 @@ DAILY = {**dict.fromkeys(("stocks_daily", "universe_pit", "indices_daily", "risk
 
 
 def inventory():
+    frozen_h021 = OUT / "algopack/eq/2025-h021-daily.json"
+    manifest_path = OUT.parent / "manifest.json"
+    if manifest_path.is_file():
+        previous = json.loads(manifest_path.read_bytes())
+        if any(entry["kind"] == "algopack_eq_h021" for entry in previous["files"]) and not frozen_h021.is_file():
+            raise ValueError(f"Missing frozen H-021 input: {frozen_h021}")
+    if frozen_h021.is_file():
+        yield frozen_h021, ("check_eq_top40_close.py --freeze-h021-input",), "algopack_eq_h021"
     for name, commands in DAILY.items():
         path = OUT / f"{name}.parquet"
         if path.is_file():
@@ -97,8 +105,16 @@ def main():
             raise ValueError(f"Unexpected linked file: {path}")
         with path.open("rb") as file:
             sha = hashlib.file_digest(file, "sha256").hexdigest()
+        relative = path.relative_to(ROOT).as_posix()
+        if kind == "algopack_eq_h021":
+            previous = json.loads((OUT.parent / "manifest.json").read_bytes())
+            entry, = (entry for entry in previous["files"] if entry["path"] == relative)
+            if sha != entry["sha256"]:
+                raise ValueError(f"SHA-256 mismatch for frozen {relative}")
+            files.append(entry)
+            continue
         parquet = pq.ParquetFile(path)
-        files.append(dict(path=path.relative_to(ROOT).as_posix(), sha256=sha, kind=kind,
+        files.append(dict(path=relative, sha256=sha, kind=kind,
                           rows=parquet.metadata.num_rows,
                           commands=[f"uv run --locked python scripts/collectors/{cmd}" for cmd in commands]))
         if kind.startswith("bars_1m"):

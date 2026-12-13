@@ -75,6 +75,23 @@ def minimum_track_record(returns, benchmark_daily=0., probability=.90):
     return math.ceil(1 + (norm.ppf(probability) * scale / (sr - benchmark_daily))**2)
 
 
+def circular_bootstrap_mean_interval(values, *, seed=0, repetitions=10_000, block=5):
+    """95% interval of a mean using fixed-length circular blocks.
+
+    For a paired comparison, pass one difference per shared observation.
+    """
+    values = np.asarray(values, dtype=float)
+    if values.ndim != 1 or not values.size or not np.isfinite(values).all():
+        raise ValueError("Expected a nonempty finite one-dimensional series")
+    if type(block) is not int or block < 1 or type(repetitions) is not int or repetitions < 1:
+        raise ValueError("Block length and repetitions must be positive integers")
+    n = len(values)
+    rng = np.random.default_rng(seed)
+    starts = rng.integers(n, size=(repetitions, (n + block - 1) // block))
+    indices = ((starts[:, :, None] + np.arange(block)) % n).reshape(repetitions, -1)[:, :n]
+    return np.quantile(values[indices].mean(axis=1), [0.025, 0.975]).tolist()
+
+
 def stationary_bootstrap(returns, *, seed=0, repetitions=1000, block=5):
     values = np.asarray(returns, dtype=float)
     totals = _stationary_log_totals(values, seed, repetitions, block)

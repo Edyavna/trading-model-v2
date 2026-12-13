@@ -4,6 +4,15 @@
   "end": "2025-12-31",
   "files": [
     {
+      "path": "data/processed/algopack/eq/2025-h021-daily.json",
+      "sha256": "c542f725cc293cd0885635b2a79ce0672ea81a1e6f34a68462f6d85c5269941e",
+      "kind": "algopack_eq_h021",
+      "rows": 10160,
+      "commands": [
+        "uv run --locked python scripts/collectors/check_eq_top40_close.py --freeze-h021-input"
+      ]
+    },
+    {
       "path": "data/processed/stocks_daily.parquet",
       "sha256": "e96794be5930d66f19abe7be6a3d9d87783225cf25b74ce702f7074b0b03d0b6",
       "kind": "daily_or_reference",

@@ -1,5 +1,6 @@
 """Paired, preregistered H-021 comparison on 2025 point-in-time EQ SuperCandles."""
 
+import argparse
 import hashlib
 import json
 from collections import defaultdict
@@ -10,21 +11,37 @@ import numpy as np
 from scipy.stats import rankdata
 from stage1_ic_screener import ROOT, TABLES, price_inputs, write_json
 
+from trading_model.metrics import circular_bootstrap_mean_interval
 from trading_model.stage1 import coefficients, forward_target, rank_day, returns, trailing
 
+SOURCE = "data/processed/algopack/eq/2025-h021-daily.json"
 
-def paired_interval(delta):
-    rng = np.random.default_rng(21)
-    n = len(delta)
-    starts = rng.integers(n, size=(10000, (n + 4) // 5))
-    indices = ((starts[:, :, None] + np.arange(5)) % n).reshape(10000, -1)[:, :n]
-    return np.quantile(delta[indices].mean(axis=1), [0.025, 0.975]).tolist()
+
+def load_source(root):
+    manifest = json.loads((root / "data/manifest.json").read_bytes())
+    entries = [item for item in manifest["files"] if item["path"] == SOURCE]
+    if len(entries) != 1:
+        raise ValueError(f"Expected one manifest entry for {SOURCE}")
+    path = root
+    for part in Path(SOURCE).parts:
+        path = path / part
+        if path.is_symlink() or path.is_junction():
+            raise ValueError(f"Linked H-021 input is forbidden: {path}")
+    if not path.is_file():
+        raise ValueError(f"Missing {SOURCE}; restore it with the manifest command")
+    payload = path.read_bytes()
+    if hashlib.sha256(payload).hexdigest() != entries[0]["sha256"]:
+        raise ValueError(f"SHA-256 mismatch for {SOURCE}")
+    return json.loads(payload), entries[0]["sha256"]
 
 
 def main():
-    source = ROOT / "artifacts/eq-top40-values-2025/daily.json"
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--diagnostic", action="store_true", help="Print results without recording a run")
+    args = parser.parse_args()
+    rows, source_hash = load_source(ROOT)
     by_day = defaultdict(list)
-    for row in json.loads(source.read_bytes()):
+    for row in rows:
         by_day[row["day"]].append(row)
     dates, close, opening, _, market, mo, _, membership, names, _, basis = price_inputs(True)
     with np.errstate(divide="ignore", invalid="ignore"):
@@ -86,12 +103,17 @@ def main():
             quintiles=np.mean(groups, axis=0).tolist() if groups else None,
         )
     delta = np.array([r["combined"] - r["flow"] for r in observations])
-    result.update(delta=delta.mean(), interval=paired_interval(delta))
+    result.update(
+        delta=delta.mean(),
+        interval=circular_bootstrap_mean_interval(delta, seed=21, repetitions=10_000, block=5),
+    )
+    if args.diagnostic:
+        print(json.dumps(dict(input_sha256=source_hash, result=result)))
+        return
     run = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
     folder = ROOT / "artifacts/runs" / run
     folder.mkdir(parents=True)
     inputs = [
-        source,
         Path(__file__),
         ROOT / "experiments/hypotheses/H-021.md",
         TABLES / "stocks_daily_adjusted.parquet",
@@ -102,7 +124,7 @@ def main():
         folder / "report.json",
         dict(
             run_id=run,
-            inputs={p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs},
+            inputs={SOURCE: source_hash, **{p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs}},
             results={"H-021": result},
             daily=observations,
         ),
