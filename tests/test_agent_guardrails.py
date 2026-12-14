@@ -387,6 +387,42 @@ def test_branch_verification_config():
     assert "scripts/verify_hook.py" in (ROOT / ".pre-commit-config.yaml").read_text()
 
 
+def windows_git_bash():
+    git = shutil.which("git")
+    if not git:
+        raise FileNotFoundError("Git for Windows not found on PATH")
+    # Git hooks can resolve git.exe inside mingw64/bin or mingw64/libexec/git-core.
+    folder = Path(git).resolve().parent
+    if folder.name.lower() == "git-core":
+        folder = folder.parent
+    root = folder.parent
+    if root.name.lower() in {"mingw64", "mingw32", "clangarm64", "usr"}:
+        root = root.parent
+    for relative in ("bin/bash.exe", "usr/bin/bash.exe"):
+        candidate = root / relative
+        if candidate.is_file():
+            return candidate
+    raise FileNotFoundError(f"Git Bash not found under {root} (git: {git})")
+
+
+@pytest.mark.parametrize("relative", [
+    "cmd/git.exe", "bin/git.exe", "mingw64/bin/git.exe", "mingw64/libexec/git-core/git.exe",
+])
+def test_windows_git_bash(tmp_path, monkeypatch, relative):
+    root = tmp_path / "Git with spaces"
+    git = root / relative
+    git.parent.mkdir(parents=True)
+    git.touch()
+    monkeypatch.setattr(shutil, "which", lambda _: str(git))
+    with pytest.raises(FileNotFoundError, match="Git Bash not found"):
+        windows_git_bash()
+    for path in ("usr/bin/bash.exe", "bin/bash.exe"):
+        bash = root / path
+        bash.parent.mkdir(parents=True, exist_ok=True)
+        bash.touch()
+        assert windows_git_bash() == bash.resolve()
+
+
 @pytest.mark.parametrize(("event", "ref", "expected"), [
     ("push", "refs/heads/main", []),
     ("push", "refs/heads/fix/test", ["--diff-base", "origin/main"]),
@@ -397,9 +433,7 @@ def test_branch_verification_config():
 def test_ci_verify_arguments(event, ref, expected):
     import textwrap
 
-    bash = "bash"
-    if os.name == "nt":
-        bash = str(Path(shutil.which("git")).parents[1] / "bin/bash.exe")
+    bash = windows_git_bash() if os.name == "nt" else "bash"
     script = (ROOT / ".github/workflows/ci.yml").read_text().split("run: |")[-1]
     command = 'uv() { printf "%s\\n" "$@"; }\n' + textwrap.dedent(script)
     args = subprocess.check_output(
