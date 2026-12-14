@@ -1,7 +1,7 @@
 ---
 date: 2026-12-10
 date_kind: created
-updated: 2026-12-13
+updated: 2026-12-14
 ---
 
 # Состояние ML Geek v2
@@ -27,7 +27,7 @@ updated: 2026-12-13
 
 ## Приёмка
 
-[Инженерный аудит](docs/roles/engineering-critic.md) перед коммитом. В PR `verify_all.py --diff-base <ref>` сверяет документацию. [Правила реестра](docs/adr/ADR-004.md).
+[Инженерный аудит](docs/roles/engineering-critic.md) перед коммитом. [Проверки веток](README.md#проверки-веток) сверяют документацию от общего предка. Для вершины PR база берётся из события, при push в `fix/**`, `feat/**`, `chore/**` — `origin/main`. Pre-commit вне `main` требует локальную ветку `main`. Режим detached HEAD блокирует запуск. На `main` push и хук работают без `--diff-base`. [Правила реестра](docs/adr/ADR-004.md).
 
 <!-- registry:start -->
 ## Реестр экспериментов
