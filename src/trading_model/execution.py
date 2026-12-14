@@ -124,7 +124,9 @@ class ExecutionModel:
         reference = bar.open if reference is None else reference
         side = 1 if qty > 0 else -1
         unit = reference * instrument.multiplier
-        calibration, _ = self.select_calibration(bar.secid, at, side, abs(qty) * unit)
+        calibration, calibration_reason = self.select_calibration(
+            bar.secid, at, side, abs(qty) * unit
+        )
         cap = cfg.max_participation_rate * turnover - used_rub
         if calibration:
             cap = min(cap, calibration["max_order_rub_l2"] - used_rub)
@@ -134,8 +136,12 @@ class ExecutionModel:
             filled = actual * instrument.lot
             participation = filled * unit / turnover
             if calibration:
+                execution_source = (
+                    "l2_profile" if self.calibration_mode == HISTORICAL_STRICT else "l2_profile_stress"
+                )
                 adjustment = calibration[f"slippage_bps_{cfg.l2_slippage_quantile}"] / 10_000
             else:
+                execution_source = f"heuristic_fallback:{calibration_reason}"
                 adjustment = cfg.spread_multiplier * (
                     self.spread(bar) / 10_000 + cfg.impact_coeff * sigma * sqrt(participation))
             adjustment += cfg.extra_bps / 10_000
@@ -145,7 +151,8 @@ class ExecutionModel:
             notional = filled * price * instrument.multiplier
             if notional <= cap + 1e-8:
                 return Fill(at, signal_ts, bar.secid, side * filled, price, reference,
-                            notional * cfg.commission_bps / 10_000, notional, reason)
+                            notional * cfg.commission_bps / 10_000, notional, reason,
+                            execution_source)
             actual = min(actual - 1, floor(cap / (price * instrument.multiplier * instrument.lot)))
         return None
 
@@ -157,7 +164,8 @@ class ExecutionModel:
             raise ValueError("Invalid forced order")
         notional = abs(qty) * price * instrument.multiplier
         return Fill(ts, ts, ticker, qty, price, reference,
-                    notional * self.config.commission_bps / 10_000, notional, reason)
+                    notional * self.config.commission_bps / 10_000, notional, reason,
+                    execution_source="forced_fixed_spread")
 
     @staticmethod
     def stop_or_take(bar, qty, entry, stop_pct, take_pct):

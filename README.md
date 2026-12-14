@@ -1,7 +1,7 @@
 ---
 date: 2026-12-10
 date_kind: created
-updated: 2026-12-13
+updated: 2026-12-14
 ---
 
 # ML Geek v2
@@ -47,5 +47,13 @@ uv run --locked python experiments/stage1_ic_screener.py
 Начните с [конституции](AGENTS.md), затем выберите [окружение](docs/playbooks/01.md), [данные](docs/playbooks/02.md), [движок](docs/playbooks/03.md), [исполнение](docs/playbooks/04.md) или [модель](docs/playbooks/05.md). См. [ADR](docs/adr/), [роли](docs/roles/) и [правила](rules.md).
 
 Настройки перечислены в [.env.example](.env.example). Для прокси задайте `TINVEST_HTTPS_PROXY` в окружении. Локальная диагностика — `python -m trading_model.live.preflight public_l2`. Сетевую пробу согласуйте отдельно. Live L2 и Paper заблокированы. FORTS заморожен до получения датированных спецификаций. Команды сбора и новых прогонов выше требуют согласования.
+
+### Execution profile
+
+Исторический L2-профиль строится командой `python -m trading_model.live.build_execution_profile` и сохраняется как `configs/calibrated_execution_profile.parquet`. Этот файл не хранится в Git.
+
+В `fills.parquet` колонка `execution_source` показывает источник исполнения. Исторический L2 с последней сессией до дня исполнения получает метку `l2_profile`, эвристика — `heuristic_fallback:<reason>`, принудительное исполнение — `forced_fixed_spread`. Для ручного `Fill` без метки предусмотрено `unknown`. Ретроспективный режим помечает применение L2 как `l2_profile_stress`. Его диагностика ёмкости не входит в основной журнал. Сценарий `STRESS_2X` сам по себе сохраняет исторический режим.
+
+В `report.json` каждый блок `scenarios[label].execution` содержит `source_counts` по всем встретившимся меткам, число эвристических исполнений `fallback_fills` и принудительных `forced_fills`. Доля эвристики `fallback_fill_share` считается по количеству всех исполнений сценария, `fallback_notional_share` — по сумме их `notional` в рублях. Обе базы включают принудительные исполнения. При нулевом знаменателе соответствующая доля равна `null`.
 
 После инженерного аудита выполните `python scripts/verify_all.py`, затем `python scripts/sync_registry.py` и `git diff --exit-code` после индексации ожидаемых правок. Для проверки синхронности задайте `--diff-base <ref>` у verify_all. Чистый клон проверяется по trial-evidence.json. Для локальных прогонов нужен CSV от sync_registry. Исторические пути артефактов относятся к конкретным запускам, повтор создаёт другой ID.

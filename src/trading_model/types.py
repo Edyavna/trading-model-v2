@@ -177,3 +177,4 @@ class Fill:
     commission: float
     notional: float
     reason: str
+    execution_source: str = "unknown"

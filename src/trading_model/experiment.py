@@ -38,7 +38,8 @@ TRADE_SCHEMA = {
 FILL_SCHEMA = {
     "ts": STAMP, "signal_ts": STAMP, "secid": pl.String, "qty": pl.Int64, "price": pl.Float64,
     "reference": pl.Float64, "commission": pl.Float64, "notional": pl.Float64,
-    "reason": pl.String, "observed_at": STAMP, "realized_rub": pl.Float64, "scenario": pl.String,
+    "reason": pl.String, "execution_source": pl.String,
+    "observed_at": STAMP, "realized_rub": pl.Float64, "scenario": pl.String,
 }
 
 
@@ -81,6 +82,25 @@ class ExcludeTicker:
 def manifest_hash(path=Path("data/manifest.json")):
     with path.open("rb") as file:
         return hashlib.file_digest(file, "sha256").hexdigest()
+
+
+def execution_summary(fills):
+    sources = Counter()
+    total = fallback_total = 0.
+    fallback_count = 0
+    for _, fill, _ in fills:
+        sources[fill.execution_source] += 1
+        total += fill.notional
+        if fill.execution_source.startswith("heuristic_fallback:"):
+            fallback_count += 1
+            fallback_total += fill.notional
+    return {
+        "source_counts": dict(sources),
+        "fallback_fills": fallback_count,
+        "fallback_fill_share": fallback_count / len(fills) if fills else None,
+        "fallback_notional_share": fallback_total / total if total else None,
+        "forced_fills": sources["forced_fixed_spread"],
+    }
 
 
 def trade_rows(result):
@@ -302,7 +322,7 @@ def run_experiment(config, factory, dataset, instruments, *, profile=None, obser
                            unknown_sector_exposure=result.counters["unknown_sector_exposure"])
             n_open = sum(row["status"] == "open" for row in rows)
             results[label] = dict(metrics, counters=result.counters, unresolved=result.unresolved,
-                                  accounting=result.accounting,
+                                  accounting=result.accounting, execution=execution_summary(result.fills),
                                   n_trades=len(rows) - n_open, n_open_trades=n_open, n_signals=len(result.signals))
             equity.extend(dict(row, scenario=label) for row in daily_rows(result))
             trades.extend(dict(row, scenario=label) for row in rows)
