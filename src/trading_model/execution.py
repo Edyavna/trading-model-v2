@@ -136,7 +136,9 @@ class ExecutionModel:
             filled = actual * instrument.lot
             participation = filled * unit / turnover
             if calibration:
-                execution_source = "l2_profile"
+                execution_source = (
+                    "l2_profile" if self.calibration_mode == HISTORICAL_STRICT else "l2_profile_stress"
+                )
                 adjustment = calibration[f"slippage_bps_{cfg.l2_slippage_quantile}"] / 10_000
             else:
                 execution_source = f"heuristic_fallback:{calibration_reason}"
@@ -162,7 +164,8 @@ class ExecutionModel:
             raise ValueError("Invalid forced order")
         notional = abs(qty) * price * instrument.multiplier
         return Fill(ts, ts, ticker, qty, price, reference,
-                    notional * self.config.commission_bps / 10_000, notional, reason)
+                    notional * self.config.commission_bps / 10_000, notional, reason,
+                    execution_source="forced_fixed_spread")
 
     @staticmethod
     def stop_or_take(bar, qty, entry, stop_pct, take_pct):

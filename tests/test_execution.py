@@ -5,8 +5,13 @@ import polars as pl
 import pytest
 
 from trading_model.engine import BacktestEngine, EngineConfig
-from trading_model.execution import STRESS_CALIBRATION, ExecutionConfig, ExecutionModel
-from trading_model.types import Delisting, Signal
+from trading_model.execution import (
+    HISTORICAL_STRICT,
+    STRESS_CALIBRATION,
+    ExecutionConfig,
+    ExecutionModel,
+)
+from trading_model.types import Delisting, Fill, Signal
 
 
 class Entry:
@@ -209,3 +214,38 @@ def test_market_fill_marks_l2_profile_source(sample, tmp_path):
                            ExecutionModel.load_profile(path))
     fill = model.market(bar, specs["A"], 100, bar.start, opening_turnover_rub=5_000_000)
     assert fill.execution_source == "l2_profile"
+
+
+@pytest.mark.parametrize(("mode", "bucket", "changes", "source"), [
+    (HISTORICAL_STRICT, 50_000, {}, "l2_profile"),
+    (STRESS_CALIBRATION, 50_000, {"last_session": "2025-01-11"}, "l2_profile_stress"),
+    (HISTORICAL_STRICT, 50_000, {"last_session": "2025-01-10"},
+     "heuristic_fallback:profile_not_yet_available"),
+    (HISTORICAL_STRICT, 1_000, {}, "heuristic_fallback:above_max_order_bucket"),
+    (HISTORICAL_STRICT, 50_000, {"slippage_bps_p50": None},
+     "heuristic_fallback:slippage_quantile_unavailable"),
+    (HISTORICAL_STRICT, 50_000, {"max_order_rub_l2": 0}, "heuristic_fallback:depth_unavailable"),
+    (HISTORICAL_STRICT, 50_000, {"side": "sell"}, "heuristic_fallback:ticker_hour_side_uncovered"),
+])
+def test_market_execution_source(sample, mode, bucket, changes, source):
+    data, specs = sample
+    bar = data.bars[0]
+    row = dict(last_session="2025-01-09", slippage_bps_p50=10., max_order_rub_l2=100_000, side="buy")
+    row.update(changes)
+    profile = {("A", 10, row["side"], bucket): row}
+    model = ExecutionModel(ExecutionConfig(), profile, calibration_mode=mode)
+    fill = model.market(bar, specs["A"], 100, bar.start, opening_turnover_rub=5_000_000)
+    assert fill.execution_source == source
+
+
+@pytest.mark.parametrize("reason", ["margin_call", "delisting", "roll_close", "roll_open"])
+def test_forced_execution_source(sample, reason):
+    data, specs = sample
+    ts = data.bars[0].start
+    fill = ExecutionModel(ExecutionConfig()).forced(ts, "A", specs["A"], -10, 100, reason)
+    assert fill.execution_source == "forced_fixed_spread"
+
+
+def test_unmarked_fill_source(sample):
+    ts = sample[0].bars[0].start
+    assert Fill(ts, ts, "A", 10, 100., 100., 0., 1000., "manual").execution_source == "unknown"

@@ -177,4 +177,4 @@ class Fill:
     commission: float
     notional: float
     reason: str
-    execution_source: str = "forced_or_unknown"
+    execution_source: str = "unknown"

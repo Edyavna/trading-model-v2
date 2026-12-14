@@ -1,11 +1,17 @@
-from dataclasses import replace
+import json
+from dataclasses import fields, replace
 
 import numpy as np
 import polars as pl
 import pytest
 from scipy.stats import norm
 
-from trading_model.experiment import ExperimentConfig, run_experiment
+from trading_model.experiment import (
+    FILL_SCHEMA,
+    ExperimentConfig,
+    execution_summary,
+    run_experiment,
+)
 from trading_model.metrics import (
     breakeven_extra_bps,
     dsr,
@@ -15,7 +21,7 @@ from trading_model.metrics import (
     sharpe,
     stationary_bootstrap,
 )
-from trading_model.types import Signal
+from trading_model.types import Delisting, Fill, Signal
 
 
 class Once:
@@ -105,3 +111,68 @@ def test_stress_capacity_explains_missing_profile(sample, tmp_path):
     diagnostic = report["scenarios"]["BASE_REALISTIC"]["stress_calibration"]
     assert diagnostic["estimated_capacity_rub"] is None
     assert diagnostic["reasons"] == {"profile_missing": 1, "adv_missing": 1}
+
+
+def test_fill_schema_matches_contract():
+    assert set(FILL_SCHEMA) == {f.name for f in fields(Fill)} | {"observed_at", "realized_rub", "scenario"}
+
+
+@pytest.mark.parametrize(("case", "expected"), [
+    ("missing", ["heuristic_fallback:profile_missing"] * 2),
+    ("covered", ["l2_profile"] * 2),
+    ("mixed", ["l2_profile", "heuristic_fallback:profile_not_yet_available"]),
+    ("forced", ["heuristic_fallback:profile_missing", "forced_fixed_spread"]),
+    ("cash", []),
+])
+def test_execution_artifacts(sample, tmp_path, case, expected):
+    dataset, specs = sample
+
+    class Cash:
+        def on_bar(self, ctx):
+            return []
+
+    profile = {}
+    if case in {"covered", "mixed"}:
+        for side in ("buy", "sell"):
+            late = case == "mixed" and side == "sell"
+            profile["A", 10, side, 1_000_000] = dict(
+                first_session="2025-01-01", last_session="2025-01-10" if late else "2025-01-09",
+                slippage_bps_p50=10., slippage_bps_p90=20., max_order_rub_l2=1_000_000.)
+    if case == "forced":
+        dataset = replace(dataset, delistings=(Delisting(dataset.bars[1].end, "A", .2),))
+    report = run_experiment(ExperimentConfig(case, robustness=False), Cash if case == "cash" else Once,
+                            dataset, specs, profile=profile, output_root=tmp_path)
+    root = tmp_path / case
+    saved = json.loads((root / "report.json").read_text(encoding="utf-8"))
+    fills = pl.read_parquet(root / "fills.parquet")
+    assert fills.schema == pl.Schema(FILL_SCHEMA)
+    assert fills.schema["execution_source"] == pl.String
+    assert set(saved["scenarios"]) == {"OPTIMISTIC", "BASE_REALISTIC", "STRESS_2X"}
+    assert fills.height == len(expected) * 3
+    for label, scenario in saved["scenarios"].items():
+        rows = fills.filter(pl.col("scenario") == label)
+        assert rows["execution_source"].to_list() == expected
+        amounts = rows["notional"].to_list()
+        if case == "mixed":
+            assert amounts[0] != amounts[1]
+        fallback = [i for i, source in enumerate(expected) if source.startswith("heuristic_fallback:")]
+        assert scenario["execution"] == report["scenarios"][label]["execution"] == {
+            "source_counts": {source: expected.count(source) for source in expected},
+            "fallback_fills": len(fallback),
+            "fallback_fill_share": len(fallback) / len(expected) if expected else None,
+            "fallback_notional_share": sum(amounts[i] for i in fallback) / sum(amounts) if amounts else None,
+            "forced_fills": expected.count("forced_fixed_spread"),
+        }
+        if label == "BASE_REALISTIC":
+            print(case, amounts, scenario["execution"])
+            if case == "cash":
+                print(fills.schema)
+
+
+def test_zero_notional_unmarked_fill(sample):
+    ts = sample[0].bars[0].start
+    fill = Fill(ts, ts, "A", 10, 0., 0., 0., 0., "manual")
+    assert execution_summary([(ts, fill, 0.)]) == {
+        "source_counts": {"unknown": 1}, "forced_fills": 0, "fallback_fills": 0,
+        "fallback_fill_share": 0., "fallback_notional_share": None,
+    }
