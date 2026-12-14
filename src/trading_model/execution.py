@@ -124,7 +124,9 @@ class ExecutionModel:
         reference = bar.open if reference is None else reference
         side = 1 if qty > 0 else -1
         unit = reference * instrument.multiplier
-        calibration, _ = self.select_calibration(bar.secid, at, side, abs(qty) * unit)
+        calibration, calibration_reason = self.select_calibration(
+            bar.secid, at, side, abs(qty) * unit
+        )
         cap = cfg.max_participation_rate * turnover - used_rub
         if calibration:
             cap = min(cap, calibration["max_order_rub_l2"] - used_rub)
@@ -134,8 +136,10 @@ class ExecutionModel:
             filled = actual * instrument.lot
             participation = filled * unit / turnover
             if calibration:
+                execution_source = "l2_profile"
                 adjustment = calibration[f"slippage_bps_{cfg.l2_slippage_quantile}"] / 10_000
             else:
+                execution_source = f"heuristic_fallback:{calibration_reason}"
                 adjustment = cfg.spread_multiplier * (
                     self.spread(bar) / 10_000 + cfg.impact_coeff * sigma * sqrt(participation))
             adjustment += cfg.extra_bps / 10_000
@@ -145,7 +149,8 @@ class ExecutionModel:
             notional = filled * price * instrument.multiplier
             if notional <= cap + 1e-8:
                 return Fill(at, signal_ts, bar.secid, side * filled, price, reference,
-                            notional * cfg.commission_bps / 10_000, notional, reason)
+                            notional * cfg.commission_bps / 10_000, notional, reason,
+                            execution_source)
             actual = min(actual - 1, floor(cap / (price * instrument.multiplier * instrument.lot)))
         return None
 

@@ -48,4 +48,8 @@ uv run --locked python experiments/stage1_ic_screener.py
 
 Настройки перечислены в [.env.example](.env.example). Для прокси задайте `TINVEST_HTTPS_PROXY` в окружении. Локальная диагностика — `python -m trading_model.live.preflight public_l2`. Сетевую пробу согласуйте отдельно. Live L2 и Paper заблокированы. FORTS заморожен до получения датированных спецификаций. Команды сбора и новых прогонов выше требуют согласования.
 
+### Execution profile
+
+Исторический L2-профиль строится командой `python -m trading_model.live.build_execution_profile` и сохраняется как `configs/calibrated_execution_profile.parquet`. Этот файл не хранится в Git. Каждый `Fill` явно помечается полем `execution_source`: `l2_profile` означает опубликованный профиль, а `heuristic_fallback:<reason>` означает эвристический fallback. Доля fallback должна быть указана в отчёте прогона. Отсутствие профиля нельзя интерпретировать как L2-калиброванный результат.
+
 После инженерного аудита выполните `python scripts/verify_all.py`, затем `python scripts/sync_registry.py` и `git diff --exit-code` после индексации ожидаемых правок. Для проверки синхронности задайте `--diff-base <ref>` у verify_all. Чистый клон проверяется по trial-evidence.json. Для локальных прогонов нужен CSV от sync_registry. Исторические пути артефактов относятся к конкретным запускам, повтор создаёт другой ID.

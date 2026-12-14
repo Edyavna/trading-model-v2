@@ -186,3 +186,26 @@ def test_l2_size_buckets_and_all_in_slippage(sample, tmp_path):
         bar, specs["A"], 600, bar.start, sigma=.08, opening_turnover_rub=5_000_000)
     assert base.price == pytest.approx(100.16)
     assert stress.price == pytest.approx(100.41)
+
+
+def test_market_fill_marks_missing_profile_fallback(sample):
+    data, specs = sample
+    bar = data.bars[0]
+    fill = ExecutionModel(ExecutionConfig()).market(
+        bar, specs["A"], 100, bar.start, opening_turnover_rub=5_000_000
+    )
+    assert fill.execution_source == "heuristic_fallback:profile_missing"
+
+
+def test_market_fill_marks_l2_profile_source(sample, tmp_path):
+    data, specs = sample
+    bar = data.bars[0]
+    path = tmp_path / "profile.parquet"
+    pl.from_dicts([dict(secid="A", hour_msk=10, side="buy", amount_rub=50_000,
+                        first_session="2025-01-02", last_session="2025-01-09",
+                        spread_bps_p50=20., slippage_bps_p50=15.,
+                        slippage_bps_p90=40., max_order_rub_l2=2_000_000.)]).write_parquet(path)
+    model = ExecutionModel(ExecutionConfig(max_participation_rate=1.),
+                           ExecutionModel.load_profile(path))
+    fill = model.market(bar, specs["A"], 100, bar.start, opening_turnover_rub=5_000_000)
+    assert fill.execution_source == "l2_profile"
