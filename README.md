@@ -1,7 +1,7 @@
 ---
 date: 2026-12-10
 date_kind: created
-updated: 2026-12-14
+updated: 2026-12-15
 ---
 
 # ML Geek v2
@@ -61,5 +61,7 @@ uv run --locked python experiments/stage1_ic_screener.py
 CI проверяет SHA вершины PR относительно базового SHA из события. При push в `fix/**`, `feat/**` и `chore/**` используется `--diff-base origin/main`. При push в `main` проверка идёт без этого параметра.
 
 Хук pre-commit на рабочей ветке передаёт `--diff-base main`, на `main` опускает параметр. При detached HEAD или отсутствии локальной ветки `main` хук останавливается с ошибкой. Для обеих баз проверка выбирает ветку даже при одноимённом теге и сравнивает изменения с общим предком базы и HEAD.
+
+Офлайн-сверка T/TCSG и отбора HHRU при наличии локального архива Dev — `uv run --locked --extra dev python scripts/collectors/check_step12_equity.py`. [Методика](docs/research/dev-corporate-actions-audit.md).
 
 После инженерного аудита выполните `python scripts/verify_all.py`, затем `python scripts/sync_registry.py` и `git diff --exit-code` после индексации ожидаемых правок. Для проверки синхронности задайте `--diff-base <ref>` у verify_all. Чистый клон проверяется по trial-evidence.json. Для локальных прогонов нужен CSV от sync_registry. Исторические пути артефактов относятся к конкретным запускам, повтор создаёт другой ID.

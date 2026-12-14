@@ -64,7 +64,7 @@ def test_load_dev_blocks_t_before_aggregation(monkeypatch, tmp_path):
     monkeypatch.setattr(data_view, "PROCESSED", tmp_path)
     path = tmp_path / "bars_1m" / "2025" / "T.parquet"
     path.parent.mkdir(parents=True)
-    minute_frame("T", STAMP, 240., 10, 24_000., count=5).write_parquet(path)
+    minute_frame("T", STAMP, 240., 10, 26_400., count=5).write_parquet(path)
     with pytest.raises(ValueError, match=r"T .*2025-01-10.*unexplained"):
         data_view.load_dev(STAMP.date(), STAMP.date(), ["T"], minutes=5)
 

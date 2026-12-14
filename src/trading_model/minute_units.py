@@ -11,6 +11,13 @@ PRICE_COLUMNS = ("open", "high", "low", "close")
 TOLERANCE = 1e-6
 
 
+def ticker_switch():
+    evidence = json.loads((CONFIG_DIR / "equity_action_evidence.json").read_text(encoding="utf-8-sig"))
+    event, = (row for row in evidence["lineage"] if row["kind"] == "ticker_only"
+              and (row["old"], row["new"]) == ("TCSG", "T"))
+    return event
+
+
 def split_evidence():
     return json.loads((CONFIG_DIR / "equity_action_evidence.json").read_text(
         encoding="utf-8-sig"))["splits"]
@@ -40,6 +47,13 @@ def normalize_minutes(frame):
             raise ValueError(f"{secid}: invalid documented minute price-unit window")
         price_terms.append(pl.when((ticker == secid) & day.is_between(start, end))
                            .then(pl.lit(row["new_per_old"], dtype=pl.Float64)))
+    for secid, window in rules["archive_price_units"].items():
+        start, end = date.fromisoformat(window["start"]), date.fromisoformat(window["end"])
+        factor = window["multiply"]
+        if start > end or type(factor) is not int or factor <= 1 or secid in split_ratios:
+            raise ValueError(f"{secid}: invalid archive price units")
+        price_terms.append(pl.when((ticker == secid) & day.is_between(start, end))
+                           .then(pl.lit(factor, dtype=pl.Float64)))
     price_factor = pl.coalesce(*price_terms, pl.lit(1.))
     volume_terms = []
     for window in rules["volume_windows"]:
@@ -61,7 +75,8 @@ def normalize_minutes(frame):
         + [pl.when(volume_ok & ~price_ok).then(corrected_volume).otherwise(volume).alias("volume_shares")]
     ).drop("_price_factor", "_corrected_volume")
 
-    problem = (frame.filter(incompatible).select("secid", "ts_utc", "low", "high", "volume_shares", "value_rub")
+    impossible = (volume == 0) & (pl.col("value_rub") > 0)
+    problem = (frame.filter(incompatible | impossible).select("secid", "ts_utc", "low", "high", "volume_shares", "value_rub")
                .limit(1).collect(engine="streaming"))
     if problem.height:
         row = problem.row(0, named=True)
