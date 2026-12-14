@@ -11,7 +11,7 @@ from types import MappingProxyType
 
 import polars as pl
 
-from .minute_units import normalize_minutes, split_evidence
+from .minute_units import normalize_minutes, split_evidence, ticker_switch
 from .types import (
     MOSCOW,
     Bar,
@@ -227,12 +227,18 @@ def load_dev(start, end, tickers, *, minutes=1, rank=40, business_days=()):
     if not scans:
         raise ValueError("No matching development bars")
     minutes_source = pl.concat(scans).filter(pl.col("session_date").is_between(start, end))
+    event = ticker_switch()
+    old, new = event["old"], event["new"]
+    switch = date.fromisoformat(event["effective_date"])
+    published = _published_at(event)
+    code, session = pl.col("secid"), pl.col("session_date")
+    minutes_source = minutes_source.filter(
+        ((code != new) | (session >= switch)) & ((code != old) | (session < switch)))
     source = normalize_minutes(minutes_source).filter(pl.col("session_phase") == "main").select("secid", "ts_utc", "open", "high", "low", "close", "volume_shares",
              "value_rub", "is_synthesized")
     if minutes > 1:
-        # Each ticker/year shard is ordered by the downloader and validated in the manifest build.
-        # A bucket belongs to one shard, so first/last preserve its open/close without a global sort.
-        source = (source.with_columns(pl.col("ts_utc").dt.truncate(f"{minutes}m"))
+        source = (source.sort("secid", "ts_utc")
+            .with_columns(pl.col("ts_utc").dt.truncate(f"{minutes}m"))
             .group_by("secid", "ts_utc")
             .agg(pl.col("open").first(), pl.col("high").max(), pl.col("low").min(),
                  pl.col("close").last(), pl.col("volume_shares").sum(), pl.col("value_rub").sum(),
@@ -257,20 +263,46 @@ def load_dev(start, end, tickers, *, minutes=1, rank=40, business_days=()):
                 if value > 0)
     for row in universe.filter(pl.col("liquidity_rank") <= rank).iter_rows(named=True):
         groups[str(row["effective_date"]), str(row["asof"])].append(row["secid"])
-    snapshots = tuple(Universe(date.fromisoformat(day),
-                               datetime.fromisoformat(asof).replace(tzinfo=MOSCOW) + timedelta(days=1),
-                               tuple(sorted(set(group) & set(tickers))),
-                               tuple((ticker, next((sector for ts, sector in reversed(sector_history[ticker])
-                                                    if ts <= asof), "unknown"))
-                                     for ticker in sorted(set(group) & set(tickers))))
-                      for (day, asof), group in sorted(groups.items()))
+    snapshots = []
+    boundary = datetime.combine(switch, datetime.min.time(), MOSCOW)
+    ordered = sorted(groups.items())
+    for i, ((day, asof), group) in enumerate(ordered):
+        effective = date.fromisoformat(day)
+        known = datetime.fromisoformat(asof).replace(tzinfo=MOSCOW) + timedelta(days=1)
+        dates = [effective]
+        if (old in group and (old in tickers or new in tickers) and effective < switch <= end
+                and (i + 1 == len(ordered) or switch < date.fromisoformat(ordered[i + 1][0][0]))):
+            dates.append(switch)
+        for current in dates:
+            members = set(group).intersection(tickers)
+            versions = [(known, members)]
+            if current < switch:
+                members.discard(new)
+            elif old in group and (old in tickers or new in tickers):
+                members.discard(old)
+                # A pre-switch snapshot cannot independently qualify the new code.
+                if effective < switch:
+                    members.discard(new)
+                cutoff = max(known, boundary)
+                # Retire the old code immediately, even when the link is unknown.
+                versions = [(cutoff, members)]
+                if new in tickers and new not in members and published is not None:
+                    available = max(cutoff, published)
+                    if available == cutoff:
+                        versions.clear()
+                    versions.append((available, members | {new}))
+            for available, codes in versions:
+                selected = tuple(sorted(codes))
+                sectors = tuple((ticker, next((sector for ts, sector in reversed(sector_history[ticker])
+                                               if ts <= asof), "unknown")) for ticker in selected)
+                snapshots.append(Universe(current, available, selected, sectors))
     risk_free = _safe_parquet(PROCESSED / "risk_free_daily.parquet").select(
         "tradedate", "close").collect()
     rates = tuple((date.fromisoformat(str(day)), value / 100)
                   for day, value in risk_free.iter_rows() if value is not None)
     dividends = load_dev_dividends(PROCESSED, start, end, tickers)
     splits = _load_dev_splits(end, tickers)
-    return Dataset(bars, snapshots, rates, dividends, adv=adv, _ordered_bars=True, splits=splits,
+    return Dataset(bars, tuple(snapshots), rates, dividends, adv=adv, _ordered_bars=True, splits=splits,
                    cash_fund_quotes=_load_cash_fund(start, end), business_days=tuple(business_days))
 
 
