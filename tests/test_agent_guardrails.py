@@ -1,4 +1,8 @@
 import importlib
+import os
+import shutil
+import subprocess
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -212,7 +216,6 @@ def test_lockbox_paths_are_rejected_before_io(tmp_path, monkeypatch, guard):
 
 
 def test_real_diff_base(tmp_path, guard, monkeypatch):
-    import subprocess
     import sys
 
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
@@ -251,3 +254,174 @@ def test_real_diff_base(tmp_path, guard, monkeypatch):
     failed = run("--diff-base", "HEAD")
     assert failed.returncode == 1
     assert "requires README.md" in failed.stdout and "requires STATE.md" in failed.stdout
+
+
+
+@pytest.fixture
+def history(tmp_path, monkeypatch):
+    for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
+                "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES"):
+        monkeypatch.delenv(key, raising=False)
+
+    def git(*args):
+        return subprocess.check_output(
+            ["git", "-c", "user.name=Fixture", "-c", "user.email=test@example.invalid",
+             "-c", "commit.gpgsign=false", "-c", "core.hooksPath=.no-hooks", *args],
+            cwd=tmp_path, text=True,
+        ).strip()
+
+    def write(name, text):
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf8")
+
+    def commit(stamp):
+        for key in ("GIT_AUTHOR_DATE", "GIT_COMMITTER_DATE"):
+            monkeypatch.setenv(key, stamp)
+        git("add", "-A")
+        git("commit", "-qm", "fixture")
+
+    git("init", "-q", "-b", "main")
+    write("note.md", HEADER + "first")
+    for path in ("archive/old.md", "remediation-plan/old.md"):
+        write(path, HEADER + "old")
+    write("src/trading_model/types.py", "from dataclasses import dataclass\n@dataclass\nclass A:\n    a: int\n")
+    commit("2026-01-02T10:00:00+03:00")
+    git("switch", "-qc", "chore/test")
+    return git, write, commit
+
+
+@pytest.mark.parametrize(("stamp", "fails"), [
+    ("2026-01-02T20:59:59Z", False),
+    ("2026-01-02T21:00:00Z", True),
+])
+def test_committed_markdown_moscow_midnight(guard, history, tmp_path, stamp, fails):
+    _, write, commit = history
+    write("note.md", HEADER + "second\nupdated: 2099-12-31")
+    commit(stamp)
+    write("other.txt", "later")
+    commit("2026-01-04T10:00:00Z")
+    errors = list(guard.sync_errors(tmp_path, "main"))
+    assert bool(errors) == fails
+    if fails:
+        assert "note.md" in errors[0] and "2026-01-03" in errors[0]
+
+
+@pytest.mark.parametrize("staged", [False, True])
+def test_dirty_markdown_date(guard, history, tmp_path, monkeypatch, staged):
+    git, write, _ = history
+    monkeypatch.setattr(guard, "today_moscow", lambda: date(2026, 1, 3))
+    write("note.md", HEADER + "changed")
+    if staged:
+        git("add", "note.md")
+    assert list(guard.sync_errors(tmp_path, "main"))
+    write("note.md", HEADER.replace("01-02", "01-03") + "changed")
+    if staged:
+        git("add", "note.md")
+    assert not list(guard.sync_errors(tmp_path, "main"))
+
+
+def test_updated_cannot_regress(guard, history, tmp_path):
+    _, write, commit = history
+    write("note.md", HEADER.replace("01-02", "01-01"))
+    commit("2026-01-01T10:00:00Z")
+    assert list(guard.sync_errors(tmp_path, "main"))
+
+
+def test_markdown_scope(guard, history, tmp_path):
+    git, write, _ = history
+    git("rm", "-q", "note.md")
+    for path in ("new.md", "archive/old.md", "remediation-plan/old.md"):
+        write(path, HEADER)
+    git("add", "-A")
+    assert not list(guard.sync_errors(tmp_path, "main"))
+
+
+@pytest.mark.parametrize("declaration", ["    a: str", "    a: int\n    b: str"])
+def test_types_fields_require_both_documents(guard, history, tmp_path, declaration):
+    git, write, _ = history
+    name = "src/trading_model/types.py"
+    write(name, (tmp_path / name).read_text().replace("    a: int", declaration))
+    for folder in ("docs/adr/", "docs/playbooks/"):
+        assert f"{name} requires {folder}" in list(guard.sync_errors(tmp_path, "main"))
+        write(folder + "new.md", HEADER)
+        git("add", folder)
+    assert not list(guard.sync_errors(tmp_path, "main"))
+    git("rm", "-qf", "docs/adr/new.md")
+    assert f"{name} requires docs/adr/" in list(guard.sync_errors(tmp_path, "main"))
+
+
+def test_main_advanced(guard, history, tmp_path):
+    git, write, commit = history
+    write("branch.txt", "mine")
+    commit("2026-01-02T11:00:00Z")
+    git("switch", "-q", "main")
+    write("foreign.py", "parser.add_argument('x')")
+    commit("2026-01-03T11:00:00Z")
+    git("switch", "-q", "chore/test")
+    assert set(guard.changed(tmp_path, "main")) == {"branch.txt"}
+    assert not list(guard.sync_errors(tmp_path, "main"))
+
+
+def test_hook_branch_selection(guard, history, tmp_path):
+    hook = importlib.import_module("verify_hook")
+    git, _, _ = history
+    assert hook.diff_args(tmp_path) == ["--diff-base", "main"]
+    git("switch", "-q", "main")
+    assert hook.diff_args(tmp_path) == []
+    git("switch", "-q", "--detach")
+    with pytest.raises(subprocess.CalledProcessError):
+        hook.diff_args(tmp_path)
+    git("branch", "-m", "main", "renamed")
+    git("switch", "-q", "chore/test")
+    with pytest.raises(subprocess.CalledProcessError):
+        hook.diff_args(tmp_path)
+
+
+def test_branch_verification_config():
+    ci = (ROOT / ".github/workflows/ci.yml").read_text()
+    assert "ref: ${{ github.event.pull_request.head.sha || github.sha }}" in ci
+    for pattern in ("fix/**", "feat/**", "chore/**"):
+        assert pattern in ci
+    assert "origin/main" in ci and "github.event.pull_request.base.sha" in ci
+    assert "scripts/verify_hook.py" in (ROOT / ".pre-commit-config.yaml").read_text()
+
+
+@pytest.mark.parametrize(("event", "ref", "expected"), [
+    ("push", "refs/heads/main", []),
+    ("push", "refs/heads/fix/test", ["--diff-base", "origin/main"]),
+    ("push", "refs/heads/feat/test", ["--diff-base", "origin/main"]),
+    ("push", "refs/heads/chore/test", ["--diff-base", "origin/main"]),
+    ("pull_request", "refs/pull/42/merge", ["--diff-base", "base-sha"]),
+])
+def test_ci_verify_arguments(event, ref, expected):
+    import textwrap
+
+    bash = "bash"
+    if os.name == "nt":
+        bash = str(Path(shutil.which("git")).parents[1] / "bin/bash.exe")
+    script = (ROOT / ".github/workflows/ci.yml").read_text().split("run: |")[-1]
+    command = 'uv() { printf "%s\\n" "$@"; }\n' + textwrap.dedent(script)
+    args = subprocess.check_output(
+        [bash, "-eu", "-c", command], text=True,
+        env={**os.environ, "GITHUB_EVENT_NAME": event, "GITHUB_REF": ref, "BASE": "base-sha"},
+    ).splitlines()
+    assert args == ["run", "--locked", "--extra", "dev", "python",
+                    "scripts/verify_all.py", "--metadata-only", *expected]
+    print(event, ref, args)
+
+
+def test_core_budget(guard):
+    sizes = {name: guard.size((ROOT / name).read_text(encoding="utf8")) for name in guard.CORE}
+    print("AGENTS.md", sizes["AGENTS.md"], "CORE", sum(sizes.values()))
+    assert sizes["AGENTS.md"] <= 10_000 and sum(sizes.values()) <= 50_000
+
+
+@pytest.mark.parametrize("base", ["main", "origin/main"])
+def test_tags_cannot_shadow_comparison_branches(guard, history, tmp_path, base):
+    git, write, commit = history
+    git("update-ref", "refs/remotes/origin/main", "refs/heads/main")
+    write("branch.txt", "mine")
+    commit("2026-01-03T11:00:00Z")
+    git("-c", "tag.gpgSign=false", "tag", base)
+    assert set(guard.changed(tmp_path, base)) == {"branch.txt"}

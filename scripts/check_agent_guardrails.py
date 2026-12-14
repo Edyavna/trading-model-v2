@@ -5,9 +5,12 @@ import ast
 import posixpath
 import re
 import subprocess
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from urllib.parse import unquote
+from zoneinfo import ZoneInfo
+
+MOSCOW = ZoneInfo("Europe/Moscow")
 
 ROOT = Path(__file__).resolve().parents[1]
 CORE = {"AGENTS.md", "rules.md", "STATE.md", *(f"docs/playbooks/0{i}.md" for i in range(1, 6))}
@@ -39,26 +42,31 @@ def files(root):
     return set(git(root, "ls-files", "-z").split("\0")) - {""}
 
 
-def valid_header(text):
+def header_updated(text):
     lines = text.splitlines()
     if not lines or lines[0] != "---" or "---" not in lines[1:]:
-        return False
+        return None
     values = {}
     for line in lines[1 : lines.index("---", 1)]:
         match = re.fullmatch(r"(date|date_kind|updated): +(['\"]?)([\w-]+)\2 *", line)
         if not match or match[1] in values:
-            return False
+            return None
         values[match[1]] = match[3]
     try:
         if values["date_kind"] not in {"created", "cataloged"}:
-            return False
+            return None
         if not all(
             re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", values[k]) for k in ("date", "updated")
         ):
-            return False
-        return date.fromisoformat(values["date"]) <= date.fromisoformat(values["updated"])
+            return None
+        updated = date.fromisoformat(values["updated"])
+        return updated if date.fromisoformat(values["date"]) <= updated else None
     except (ValueError, KeyError):
-        return False
+        return None
+
+
+def valid_header(text):
+    return header_updated(text) is not None
 
 
 def size(text):
@@ -257,24 +265,65 @@ def secret(text):
     )
 
 
-def changed(root, base):
+def comparison_base(root, base):
+    # A tag with the same short name otherwise takes precedence over a branch.
+    base = {"main": "refs/heads/main", "origin/main": "refs/remotes/origin/main"}.get(base, base)
     sha = git(root, "rev-parse", "--verify", "--end-of-options", base + "^{commit}").strip()
-    paths = git(root, "diff", "--name-only", "-z", sha, "--").split("\0")
+    return git(root, "merge-base", sha, "HEAD").strip()
+
+
+def changed(root, base):
+    sha = comparison_base(root, base)
+    paths = git(root, "diff", "--no-renames", "--name-only", "-z", sha, "--").split("\0")
     return {
-        f: git(root, "diff", "-U0", sha, "--", f) for f in paths if f and not f.startswith("data/")
+        f: git(root, "--literal-pathspecs", "diff", "--no-ext-diff", "-U0", sha, "--", f)
+        for f in paths if f and not f.startswith("data/") and not forbidden(f)
     }
+
+
+def today_moscow():
+    return datetime.now(MOSCOW).date()
+
+
+def active_markdown(name):
+    return name.endswith(".md") and not name.startswith(("archive/", "remediation-plan/", "data/"))
+
+
+def updated_errors(root, base, docs):
+    if not docs:
+        return
+    sha = comparison_base(root, base)
+    existing = set(git(root, "ls-tree", "--name-only", "-z", sha, "--", *sorted(docs)).split("\0"))
+    dirty = set(git(root, "diff", "--no-renames", "--name-only", "-z", "HEAD", "--").split("\0"))
+    today = today_moscow()
+    for name in sorted(docs & existing):
+        old = header_updated(git(root, "show", f"{sha}:{name}"))
+        current = header_updated((root / name).read_text(encoding="utf8"))
+        if current is None:
+            yield f"{name}: invalid frontmatter"
+            continue
+        if name in dirty:
+            change_date = today
+        else:
+            stamp = git(root, "--literal-pathspecs", "log", "-1", "--format=%ct", "HEAD", "--", name)
+            change_date = datetime.fromtimestamp(int(stamp), MOSCOW).date()
+        minimum = max(old, change_date) if old else change_date
+        if current < minimum:
+            yield f"{name}: updated {current} must be >= {minimum}"
 
 
 def sync_errors(root, base):
     if not base:
         return
     changes = changed(root, base)
+    docs = {f for f in changes if active_markdown(f) and safe_file(root, f)}
+    yield from updated_errors(root, base, docs)
     for f, diff in changes.items():
-        if f.startswith("src/trading_model/") and re.search(
+        if f == "src/trading_model/types.py" or (f.startswith("src/trading_model/") and re.search(
             r"(?m)^[+-](?:class [A-Z]|def [a-z]\w*\(.*\)\s*->)", diff
-        ):
+        )):
             for folder in ("docs/adr/", "docs/playbooks/"):
-                if not any(k.startswith(folder) for k in changes):
+                if not any(k.startswith(folder) for k in docs):
                     yield f"{f} requires {folder}"
         if f.startswith("docs/research/") and re.search(r"(?m)^\+## (?:Результат|Results)", diff):
             for number in re.findall(r"(?:^|[-/])h(\d{3})(?=[-.])", f):
