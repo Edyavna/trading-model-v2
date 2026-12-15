@@ -180,3 +180,38 @@ def test_step12_publication_gate(archive, lineage, fields, ready):
         assert row.known <= now
         if row.tickers:
             assert row.known >= release
+
+
+def test_step12_real_publication_and_strict_lots(archive):
+    ds = data_view.load_dev(archive[0], archive[-1], ["TCSG", "T"], minutes=5)
+    assert ds.equity_lot_required == ("T", "TCSG")
+    index = data_view.MarketIndex(ds)
+    assert [index.universe_at(b.end).tickers for b in ds.bars] == [("TCSG",), ("TCSG",), ("T",), ("T",)]
+
+
+def test_step12_lot_sensitivity(archive, tmp_path, monkeypatch):
+    from trading_model.engine import BacktestEngine, EngineConfig
+    from trading_model.execution import ExecutionConfig
+    from trading_model.types import Signal
+
+    class Buy:
+        def on_bar(self, ctx):
+            return [Signal("TCSG", 1, 1., 20)]
+
+    # Synthetic lot changes only in the isolated fixture.
+    path = tmp_path / "lots.json"
+    monkeypatch.setattr(data_view, "LOT_PATH", path)
+    folder = tmp_path / "bars_1m" / "2024"
+    minutes("TCSG", archive[0], 2390., 239000000., 100000).write_parquet(folder / "TCSG.parquet")
+    runner = BacktestEngine(EngineConfig(execution=ExecutionConfig(
+        commission_bps=0, fixed_half_spread_bps=0, impact_coeff=0)), {})
+    for lot, expected in [(1, 41), (10, 40), (100, 0)]:
+        row = dict(secid="TCSG", board="TQBR", effective_from="2024-10-01", published_date="2024-09-01",
+                   lot=lot, source="https://www.moex.com/n32197")
+        path.write_text(json.dumps(dict(schema_version=1, events=[row])))
+        ds = data_view.load_dev(archive[0], archive[0], ["TCSG"])
+        result = runner.run(Buy(), ds)
+        actual = result.unresolved.get("TCSG", 0)
+        print(f"lot={lot} shares={actual}")
+        assert actual == expected
+        assert runner.instruments == {}

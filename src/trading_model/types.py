@@ -34,6 +34,21 @@ class Bar:
 
 
 @dataclass(frozen=True, slots=True)
+class LotChange:
+    secid: str
+    board: str
+    effective: date
+    known: datetime
+    lot: int
+    source: str
+
+    def __post_init__(self):
+        if (type(self.lot) is not int or self.lot <= 0 or self.board != "TQBR"
+                or self.known.utcoffset() is None):
+            raise ValueError("Invalid equity lot event")
+
+
+@dataclass(frozen=True, slots=True)
 class Instrument:
     lot: int
     multiplier: float = 1.0
@@ -41,7 +56,7 @@ class Instrument:
     margin_per_unit: float = 0.0
 
     def __post_init__(self):
-        if (self.lot < 1 or self.multiplier <= 0 or self.margin_per_unit < 0
+        if (type(self.lot) is not int or self.lot < 1 or self.multiplier <= 0 or self.margin_per_unit < 0
                 or not isfinite(self.multiplier) or not isfinite(self.margin_per_unit)
                 or (self.futures and self.margin_per_unit == 0)):
             raise ValueError("Invalid lot, multiplier or margin")

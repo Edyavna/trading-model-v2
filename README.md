@@ -65,3 +65,5 @@ CI проверяет SHA вершины PR относительно базов�
 Офлайн-сверка T/TCSG и отбора HHRU при наличии локального архива Dev — `uv run --locked --extra dev python scripts/collectors/check_step12_equity.py`. [Методика](docs/research/dev-corporate-actions-audit.md).
 
 После инженерного аудита выполните `python scripts/verify_all.py`, затем `python scripts/sync_registry.py` и `git diff --exit-code` после индексации ожидаемых правок. Для проверки синхронности задайте `--diff-base <ref>` у verify_all. Чистый клон проверяется по trial-evidence.json. Для локальных прогонов нужен CSV от sync_registry. Исторические пути артефактов относятся к конкретным запускам, повтор создаёт другой ID.
+
+В Dev исполнение акций требует [датированного лота](docs/research/dev-equity-lots.md). Блокировки видны в счётчиках сценария.

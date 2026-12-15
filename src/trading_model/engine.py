@@ -1,7 +1,7 @@
 """Deterministic event loop shared by development backtests."""
 from collections import Counter, defaultdict, deque
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, time
 from itertools import groupby
 from math import floor
@@ -90,9 +90,10 @@ class BacktestEngine:
                 raise ValueError("Target decision must precede its timezone-aware execution timestamp")
             for ticker, target in rebalance.quantities.items():
                 spec = self.instruments.get(ticker)
-                if (spec is None or spec.futures or not isinstance(target, Integral)
+                strict = ticker in dataset.equity_lot_required
+                if ((spec is None and not strict) or (spec is not None and spec.futures) or not isinstance(target, Integral)
                         or isinstance(target, bool) or target < 0
-                        or not dataset.splits and target % spec.lot):
+                        or not strict and not dataset.splits and target % spec.lot):
                     raise ValueError(f"Invalid long-only spot target for {ticker}: {target}")
         return self._run(None, dataset, rebalances)
 
@@ -109,15 +110,30 @@ class BacktestEngine:
         for event in dataset.dividends:
             dividends[event.ex_date].append(event)
         book = _Simulation(self, ledger, events)
+        book.lots = {ticker: [] for ticker in dataset.equity_lot_required}
+        lot_days = defaultdict(list)
+        for event in sorted(dataset.lot_changes, key=lambda e: (e.effective, e.secid)):
+            if event.secid in book.lots:
+                book.lots[event.secid].append(event)
+                lot_days[event.effective].append(event)
         splits = defaultdict(list)
         for event in dataset.splits:
-            if event.secid in ledger.instruments:
+            if event.secid in ledger.instruments or event.secid in book.lots:
                 splits[event.effective].append(event)
-        action_days = deque(sorted(splits.keys() | dividends.keys()))
+        action_days = deque(sorted(splits.keys() | dividends.keys() | lot_days.keys()))
+
+        def actions(day):
+            for event in splits[day]:
+                # In strict mode only the dated catalog can grant an executable lot.
+                if event.secid in ledger.instruments:
+                    book.apply_split(replace(event, lot_after=None) if event.secid in book.lots else event)
+                else:
+                    book.split_dates[event.secid] = event.effective
+            for event in lot_days[day]:
+                book.change_lot(event)
 
         def start_day(day, *, market_session):
-            for event in splits[day]:
-                book.apply_split(event)
+            actions(day)
             risk_free = index.risk_free_before(day)
             book.counters["missing_rusfar_sessions"] += int(risk_free is None)
             ledger.start_day(day, risk_free or 0., dividends[day], market_session=market_session)
@@ -128,8 +144,7 @@ class BacktestEngine:
             while action_days and action_days[0] <= day:
                 effective = action_days.popleft()
                 if ledger.day is None and effective < day:
-                    for event in splits[effective]:
-                        book.apply_split(event)
+                    actions(effective)
                 else:
                     start_day(effective, market_session=market_session and effective == day)
             if ledger.day != day:
@@ -188,6 +203,7 @@ class BacktestEngine:
                 ctx = PointInTimeMarketView(index, ts)
                 signals = sorted(strategy.on_bar(ctx), key=lambda row: (-abs(row.score), row.secid, row.side))
                 book.signals.extend((ts, signal) for signal in signals)
+                signals = [s for s in signals if book.lot_ready(s.secid, ts)]
                 for order in self.allocator.orders(ctx, signals, ledger, ledger.instruments, book.pending):
                     if order.signal.secid not in book.delisted:
                         book.pending[order.signal.secid] = book.bar_numbers[order.signal.secid] + self.config.execution.signal_delay_bars, order
@@ -285,6 +301,44 @@ class _Simulation:
                 self.pending.pop(ticker, None)
                 self.protection.pop(ticker, None)
 
+    def change_lot(self, event):
+        ticker = event.secid
+        spec = self.ledger.instruments.get(ticker)
+        published = event.known <= datetime.combine(event.effective, time.min, MOSCOW)
+        if not published or (spec and spec.lot != event.lot):
+            if self.pending.pop(ticker, None) is not None:
+                self.counters["lot_stale_orders_cancelled"] += 1
+                if not published:
+                    self.counters["lot_not_yet_published"] += 1
+        if published:
+            self.ledger.apply_lot_change(event)
+
+    def lot_at(self, ticker, ts):
+        day = ts.astimezone(MOSCOW).date()
+        event = next((e for e in reversed(self.lots[ticker]) if e.effective <= day), None)
+        if event is None:
+            self.counters["lot_unverified"] += 1
+        elif event.known > ts:
+            self.counters["lot_not_yet_published"] += 1
+        else:
+            return event
+        return None
+
+    def lot_ready(self, ticker, ts, decision=None):
+        if ticker not in self.lots:
+            return True
+        prior = self.lot_at(ticker, decision) if decision else None
+        if decision and prior is None:
+            return False
+        event = self.lot_at(ticker, ts)
+        if event is None:
+            return False
+        if prior and prior.lot != event.lot:
+            self.counters["lot_stale_orders_cancelled"] += 1
+            return False
+        self.ledger.apply_lot_change(event)
+        return True
+
     def apply_split(self, event):
         if not self.ledger.apply_split(event):
             return
@@ -344,6 +398,8 @@ class _Simulation:
                                                   self.bar_numbers[row.new], row.ts)
 
     def force(self, ts, ticker, qty, price, reason):
+        if not self.lot_ready(ticker, ts):
+            return
         self.record(self.engine.execution.forced(
             ts, ticker, self.ledger.instruments[ticker], qty, price, reason), ts)
 
@@ -389,6 +445,8 @@ class _Simulation:
 
     def fill_bar(self, bar, qty, signal_ts, reason, reference=None, at=None):
         ticker = bar.secid
+        if not self.lot_ready(ticker, at or bar.start):
+            return None
         spec = self.ledger.instruments[ticker]
         turnover = 0.
         sigma = self.intraday_sigma(bar)
@@ -490,6 +548,12 @@ class _Simulation:
             if effective is not None and decision_day < effective:
                 self.counters["split_stale_orders_cancelled"] += 1
                 continue
+            if ticker in self.lots:
+                if ticker not in bars:
+                    self.counters["unavailable_target_orders"] += 1
+                    continue
+                if not self.lot_ready(ticker, bars[ticker].end, rebalance.signal_ts):
+                    continue
             if target % self.ledger.instruments[ticker].lot:
                 raise ValueError(f"Target for {ticker} is not a multiple of the effective lot")
             deltas.append((target - self.ledger.quantity(ticker), ticker))
