@@ -1,0 +1,182 @@
+{
+  "schema_version": 1,
+  "events": [
+    {
+      "secid": "IRAO",
+      "board": "TQBR",
+      "effective_from": "2021-03-01",
+      "published_date": "2021-01-19",
+      "lot": 100,
+      "source": "https://www.moex.com/n32197",
+      "lot_before": 1000
+    },
+    {
+      "secid": "MVID",
+      "board": "TQBR",
+      "effective_from": "2021-03-01",
+      "published_date": "2021-01-19",
+      "lot": 1,
+      "source": "https://www.moex.com/n32197",
+      "lot_before": 10
+    },
+    {
+      "secid": "PIKK",
+      "board": "TQBR",
+      "effective_from": "2021-03-01",
+      "published_date": "2021-01-19",
+      "lot": 1,
+      "source": "https://www.moex.com/n32197",
+      "lot_before": 10
+    },
+    {
+      "secid": "ROLO",
+      "board": "TQBR",
+      "effective_from": "2021-03-01",
+      "published_date": "2021-01-19",
+      "lot": 100,
+      "source": "https://www.moex.com/n32197",
+      "lot_before": 1000
+    },
+    {
+      "secid": "ISKJ",
+      "board": "TQBR",
+      "effective_from": "2021-08-30",
+      "published_date": "2021-08-26",
+      "lot": 10,
+      "source": "https://www.moex.com/n35929",
+      "lot_before": 100
+    },
+    {
+      "secid": "ROSN",
+      "board": "TQBR",
+      "effective_from": "2021-09-01",
+      "published_date": "2021-07-27",
+      "lot": 1,
+      "source": "https://www.moex.com/n35311",
+      "lot_before": 10
+    },
+    {
+      "secid": "GLTR",
+      "board": "TQBR",
+      "effective_from": "2022-03-01",
+      "published_date": "2022-02-22",
+      "lot": 1,
+      "source": "https://www.moex.com/n41295",
+      "lot_before": 10
+    },
+    {
+      "secid": "SIBN",
+      "board": "TQBR",
+      "effective_from": "2022-03-01",
+      "published_date": "2022-02-22",
+      "lot": 1,
+      "source": "https://www.moex.com/n41295",
+      "lot_before": 10
+    },
+    {
+      "secid": "SELG",
+      "board": "TQBR",
+      "effective_from": "2022-03-01",
+      "published_date": "2022-02-22",
+      "lot": 10,
+      "source": "https://www.moex.com/n41295",
+      "lot_before": 100
+    },
+    {
+      "secid": "ROLO",
+      "board": "TQBR",
+      "effective_from": "2023-01-18",
+      "published_date": "2023-01-17",
+      "lot": 1000,
+      "source": "https://www.moex.com/n54057",
+      "lot_before": 100
+    },
+    {
+      "secid": "SFIN",
+      "board": "TQBR",
+      "effective_from": "2023-09-01",
+      "published_date": "2023-08-24",
+      "lot": 1,
+      "source": "https://www.moex.com/n63388",
+      "lot_before": 10
+    },
+    {
+      "secid": "TRNFP",
+      "board": "TQBR",
+      "effective_from": "2024-02-21",
+      "published_date": "2024-02-20",
+      "lot": 1,
+      "source": "https://www.moex.com/n67684"
+    },
+    {
+      "secid": "FESH",
+      "board": "TQBR",
+      "effective_from": "2024-03-01",
+      "published_date": "2024-02-09",
+      "lot": 10,
+      "source": "https://www.moex.com/n67417",
+      "lot_before": 100
+    },
+    {
+      "secid": "SVAV",
+      "board": "TQBR",
+      "effective_from": "2024-03-01",
+      "published_date": "2024-02-09",
+      "lot": 1,
+      "source": "https://www.moex.com/n67417",
+      "lot_before": 10
+    },
+    {
+      "secid": "GMKN",
+      "board": "TQBR",
+      "effective_from": "2024-04-08",
+      "published_date": "2024-04-05",
+      "lot": 10,
+      "source": "https://www.moex.com/n68799"
+    },
+    {
+      "secid": "VTBR",
+      "board": "TQBR",
+      "effective_from": "2024-07-15",
+      "published_date": "2024-07-12",
+      "lot": 1,
+      "source": "https://www.moex.com/n71160"
+    },
+    {
+      "secid": "SNGSP",
+      "board": "TQBR",
+      "effective_from": "2024-09-02",
+      "published_date": "2024-08-30",
+      "lot": 10,
+      "source": "https://www.moex.com/n72463",
+      "lot_before": 100
+    },
+    {
+      "secid": "PLZL",
+      "board": "TQBR",
+      "effective_from": "2025-03-27",
+      "published_date": "2025-03-26",
+      "lot": 1,
+      "source": "https://www.moex.com/n88888",
+      "lot_before": 1
+    },
+    {
+      "secid": "SBER",
+      "board": "TQBR",
+      "effective_from": "2025-08-01",
+      "published_date": "2025-07-21",
+      "lot": 1,
+      "source": "https://www.moex.com/n92172",
+      "lot_before": 10
+    },
+    {
+      "secid": "SBERP",
+      "board": "TQBR",
+      "effective_from": "2025-08-01",
+      "published_date": "2025-07-21",
+      "lot": 1,
+      "source": "https://www.moex.com/n92172",
+      "lot_before": 10
+    }
+  ]
+}

@@ -5,7 +5,7 @@ from datetime import date, datetime, time, timedelta
 from math import ceil, floor, isfinite
 
 from .margin_tariffs import load_historical_tariffs, load_margin_tariffs
-from .types import MOSCOW, Split
+from .types import MOSCOW, Instrument, Split
 
 
 @dataclass(frozen=True)
@@ -255,6 +255,12 @@ class PortfolioLedger:
                     spot_long_initial_margin=self.settings.spot_long_initial_margin,
                     maintenance_basis="configured fraction of initial margin, cash reserves kept separate",
                     cash_fund_settlement_sessions=self.settings.lqdt_settlement_sessions)
+
+    def apply_lot_change(self, event):
+        spec = self.instruments.get(event.secid)
+        if spec is not None and spec.futures:
+            raise ValueError("Equity lot on futures contract")
+        self.instruments[event.secid] = (replace(spec, lot=event.lot) if spec else Instrument(event.lot))
 
     def apply_split(self, event: Split):
         key = event.secid, event.effective

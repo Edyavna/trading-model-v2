@@ -64,7 +64,7 @@ def main():
     require(all(b.secid == ("T" if b.start.astimezone(MOSCOW).date() >= SWITCH else "TCSG")
                 for b in data.bars), "Wrong trading code")
     index = MarketIndex(data)
-    for day, expected in [(START, ("TCSG",)), (SWITCH, ()), (date(2024, 12, 2), ()),
+    for day, expected in [(START, ("TCSG",)), (SWITCH, ("T",)), (date(2024, 12, 2), ("T",)),
                           (date(2025, 3, 3), ("T",))]:
         row = index.universe_at(datetime.combine(day, datetime.min.time(), MOSCOW))
         print("main", len(data.bars), day, row.tickers)

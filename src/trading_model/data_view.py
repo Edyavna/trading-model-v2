@@ -1,4 +1,5 @@
 """Point-in-time access to completed bars and published reference data."""
+import json
 import re
 from bisect import bisect_left, bisect_right
 from collections import defaultdict
@@ -19,6 +20,7 @@ from .types import (
     Delisting,
     Dividend,
     Instrument,
+    LotChange,
     Roll,
     Settlement,
     ShortLimit,
@@ -47,6 +49,9 @@ class Dataset:
     business_days: tuple[date, ...] = ()
     forts_tickers: tuple[str, ...] = ()
 
+    equity_lot_required: tuple[str, ...] = ()
+    lot_changes: tuple[LotChange, ...] = ()
+
     def slice_until(self, cutoff):
         local_day = cutoff.astimezone(MOSCOW).date()
         return replace(
@@ -55,6 +60,7 @@ class Dataset:
             rates=tuple(item for item in self.rates if item[0] < cutoff.astimezone(MOSCOW).date()),
             dividends=tuple(item for item in self.dividends
                             if item.ex_date <= local_day or item.known is not None and item.known <= cutoff),
+            lot_changes=tuple(event for event in self.lot_changes if event.effective <= local_day),
             splits=tuple(item for item in self.splits
                          if item.effective <= local_day or item.known is not None and item.known <= cutoff),
             short_limits=tuple(item for item in self.short_limits if item.known <= cutoff),
@@ -214,6 +220,55 @@ def _load_cash_fund(start, end):
                  for day, close, volume, ticker, _ in rows.iter_rows())
 
 
+LOT_PATH = Path(__file__).resolve().parents[2] / "configs" / "dev_equity_lots.json"
+
+
+def read_lots(path=None):
+    payload = json.loads((path or LOT_PATH).read_text(encoding="utf-8"))
+    if payload.get("schema_version") != 1 or not isinstance(payload.get("events"), list):
+        raise ValueError("Invalid equity lot catalog")
+    events = []
+    before = {}
+    required = {"secid", "board", "effective_from", "source", "lot"}
+    for row in payload["events"]:
+        fields = set(row)
+        if (not required <= fields or fields - required - {"lot_before", "published_at", "published_date"}
+                or len(fields & {"published_at", "published_date"}) != 1
+                or not re.fullmatch(r"[A-Z0-9_]+", row["secid"] or "")
+                or not re.fullmatch(r"https://www[.]moex[.]com/n[0-9]+", row["source"] or "")):
+            raise ValueError("Invalid equity lot evidence")
+        if "published_date" in row and not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", row["published_date"] or ""):
+            raise ValueError("Invalid lot publication date")
+        known = _published_at(row)
+        prior = row.get("lot_before", 1)
+        if known is None or type(prior) is not int or prior <= 0:
+            raise ValueError("Invalid publication or previous lot")
+        event = LotChange(row["secid"], row["board"], date.fromisoformat(row["effective_from"]),
+                          known, row["lot"], row["source"])
+        events.append(event)
+        before[event] = row.get("lot_before")
+    # Each event ends the previous interval, even if its publication is late.
+    events.sort(key=lambda e: (e.effective, e.secid))
+    previous = {}
+    for event in events:
+        prior = previous.get(event.secid)
+        if prior and (prior.effective == event.effective or before[event] not in (None, prior.lot)):
+            raise ValueError(f"{event.secid}: duplicate or inconsistent lot history")
+        previous[event.secid] = event
+    return tuple(events)
+
+
+def dev_lots(end, tickers, splits):
+    # Retain earlier rows for decisions preceding the first execution bar.
+    events = tuple(e for e in read_lots() if e.secid in tickers and e.effective <= end)
+    for split in splits:
+        at_split = next((e for e in reversed(events)
+                         if e.secid == split.secid and e.effective <= split.effective), None)
+        if at_split and split.lot_after is not None and at_split.lot != split.lot_after:
+            raise ValueError(f"{split.secid}: inconsistent split lot")
+    return events
+
+
 def load_dev(start, end, tickers, *, minutes=1, rank=40, business_days=()):
     """Load development bars only. Larger bars keep incomplete buckets out."""
     if not DEV_START <= start <= end <= DEV_END or minutes not in (1, 5, 15, 60):
@@ -303,6 +358,7 @@ def load_dev(start, end, tickers, *, minutes=1, rank=40, business_days=()):
     dividends = load_dev_dividends(PROCESSED, start, end, tickers)
     splits = _load_dev_splits(end, tickers)
     return Dataset(bars, tuple(snapshots), rates, dividends, adv=adv, _ordered_bars=True, splits=splits,
+                   equity_lot_required=tickers, lot_changes=dev_lots(end, tickers, splits),
                    cash_fund_quotes=_load_cash_fund(start, end), business_days=tuple(business_days))
 
 
