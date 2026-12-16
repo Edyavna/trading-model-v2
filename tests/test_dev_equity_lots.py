@@ -47,11 +47,13 @@ def test_overlap_and_chain(tmp_path):
 
 def test_archive_lots():
     events = dv.read_lots()
-    assert len(events) == 20
+    assert len(events) == 36
     assert {e.secid: e.lot for e in events} == dict(
         IRAO=100, MVID=1, PIKK=1, ROLO=1000, ISKJ=10, ROSN=1, GLTR=1, SIBN=1,
         SELG=10, SFIN=1, FESH=10, SVAV=1, SNGSP=10, SBER=1, SBERP=1,
-        GMKN=10, TRNFP=1, PLZL=1, VTBR=1)
+        GMKN=10, TRNFP=1, PLZL=1, VTBR=1, DSKY=10, AFLT=10, ALRS=10, CHMF=1,
+        NMTP=100, NVTK=1, TATN=1, TATNP=1, KMAZ=10, UNAC=1000, MAGN=10,
+        SPBE=1, IRKT=100, OZON=1)
     assert [(e.effective, e.lot) for e in events if e.secid == "ROLO"] == [
         (date(2021, 3, 1), 100), (date(2023, 1, 18), 1000)]
     assert dv.ticker_switch()["published_date"] == "2024-11-14"

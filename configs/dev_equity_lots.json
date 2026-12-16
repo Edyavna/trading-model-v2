@@ -2,6 +2,121 @@
   "schema_version": 1,
   "events": [
     {
+      "secid": "DSKY",
+      "board": "TQBR",
+      "effective_from": "2017-02-10",
+      "published_date": "2017-02-08",
+      "lot": 10,
+      "source": "https://www.moex.com/n15099"
+    },
+    {
+      "secid": "AFLT",
+      "board": "TQBR",
+      "effective_from": "2018-11-06",
+      "published_date": "2018-10-24",
+      "lot": 10,
+      "source": "https://www.moex.com/n21334",
+      "lot_before": 100
+    },
+    {
+      "secid": "ALRS",
+      "board": "TQBR",
+      "effective_from": "2018-11-06",
+      "published_date": "2018-10-24",
+      "lot": 10,
+      "source": "https://www.moex.com/n21334",
+      "lot_before": 100
+    },
+    {
+      "secid": "SBERP",
+      "board": "TQBR",
+      "effective_from": "2018-11-06",
+      "published_date": "2018-10-24",
+      "lot": 10,
+      "source": "https://www.moex.com/n21334",
+      "lot_before": 100
+    },
+    {
+      "secid": "CHMF",
+      "board": "TQBR",
+      "effective_from": "2019-09-02",
+      "published_date": "2019-07-31",
+      "lot": 1,
+      "source": "https://www.moex.com/n24501",
+      "lot_before": 10
+    },
+    {
+      "secid": "NMTP",
+      "board": "TQBR",
+      "effective_from": "2019-09-02",
+      "published_date": "2019-07-31",
+      "lot": 100,
+      "source": "https://www.moex.com/n24501",
+      "lot_before": 1000
+    },
+    {
+      "secid": "NVTK",
+      "board": "TQBR",
+      "effective_from": "2019-09-02",
+      "published_date": "2019-07-31",
+      "lot": 1,
+      "source": "https://www.moex.com/n24501",
+      "lot_before": 10
+    },
+    {
+      "secid": "TATN",
+      "board": "TQBR",
+      "effective_from": "2019-09-02",
+      "published_date": "2019-07-31",
+      "lot": 1,
+      "source": "https://www.moex.com/n24501",
+      "lot_before": 10
+    },
+    {
+      "secid": "TATNP",
+      "board": "TQBR",
+      "effective_from": "2019-09-02",
+      "published_date": "2019-07-31",
+      "lot": 1,
+      "source": "https://www.moex.com/n24501",
+      "lot_before": 10
+    },
+    {
+      "secid": "KMAZ",
+      "board": "TQBR",
+      "effective_from": "2019-09-02",
+      "published_date": "2019-07-31",
+      "lot": 10,
+      "source": "https://www.moex.com/n24501",
+      "lot_before": 100
+    },
+    {
+      "secid": "UNAC",
+      "board": "TQBR",
+      "effective_from": "2019-09-02",
+      "published_date": "2019-07-31",
+      "lot": 1000,
+      "source": "https://www.moex.com/n24501",
+      "lot_before": 10000
+    },
+    {
+      "secid": "GLTR",
+      "board": "TQBR",
+      "effective_from": "2020-10-28",
+      "published_date": "2020-10-27",
+      "lot": 10,
+      "source": "https://www.moex.com/n30782"
+    },
+    {
+      "secid": "MAGN",
+      "board": "TQBR",
+      "effective_from": "2020-11-30",
+      "published_date": "2020-11-19",
+      "lot": 10,
+      "source": "https://www.moex.com/n31269",
+      "lot_before": 100
+    },
+    {
       "secid": "IRAO",
       "board": "TQBR",
       "effective_from": "2021-03-01",
@@ -56,6 +171,14 @@
       "lot_before": 10
     },
     {
+      "secid": "SPBE",
+      "board": "TQBR",
+      "effective_from": "2021-11-19",
+      "published_date": "2021-11-18",
+      "lot": 1,
+      "source": "https://www.moex.com/n37904"
+    },
+    {
       "secid": "GLTR",
       "board": "TQBR",
       "effective_from": "2022-03-01",
@@ -99,6 +222,15 @@
       "lot": 1,
       "source": "https://www.moex.com/n63388",
       "lot_before": 10
+    },
+    {
+      "secid": "IRKT",
+      "board": "TQBR",
+      "effective_from": "2023-09-01",
+      "published_date": "2023-08-28",
+      "lot": 100,
+      "source": "https://www.moex.com/n63464",
+      "lot_before": 100
     },
     {
       "secid": "TRNFP",
@@ -177,6 +309,14 @@
       "lot": 1,
       "source": "https://www.moex.com/n92172",
       "lot_before": 10
+    },
+    {
+      "secid": "OZON",
+      "board": "TQBR",
+      "effective_from": "2025-11-11",
+      "published_date": "2025-11-10",
+      "lot": 1,
+      "source": "https://www.moex.com/n95178"
     }
   ]
 }

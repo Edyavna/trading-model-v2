@@ -215,3 +215,32 @@ def test_step12_lot_sensitivity(archive, tmp_path, monkeypatch):
         print(f"lot={lot} shares={actual}")
         assert actual == expected
         assert runner.instruments == {}
+
+
+def test_step12c_confirmed_lot(archive, tmp_path, monkeypatch):
+    from trading_model.engine import BacktestEngine, EngineConfig
+    from trading_model.execution import ExecutionConfig
+    from trading_model.types import Instrument, Signal
+
+    class Buy:
+        def on_bar(self, ctx):
+            return [Signal("AFLT", 1, 1., 20)]
+
+    folder = tmp_path / "bars_1m" / "2024"
+    minutes("AFLT", archive[0], 2390., 239000000., 100000).write_parquet(folder / "AFLT.parquet")
+    universe = tmp_path / "universe_pit_top50.parquet"
+    pl.read_parquet(universe).with_columns(pl.col("secid").replace("TCSG", "AFLT")).write_parquet(universe)
+    runner = BacktestEngine(EngineConfig(execution=ExecutionConfig(
+        commission_bps=0, fixed_half_spread_bps=0, impact_coeff=0)), {"AFLT": Instrument(1)})
+    path = tmp_path / "lots.json"
+    real = json.loads(data_view.LOT_PATH.read_text())["events"]
+    monkeypatch.setattr(data_view, "LOT_PATH", path)
+    for events, expected in [([], 0), (real, 40)]:
+        path.write_text(json.dumps(dict(schema_version=1, events=events)))
+        ds = data_view.load_dev(archive[0], archive[0], ["AFLT"])
+        result = runner.run(Buy(), ds)
+        actual = result.unresolved.get("AFLT", 0)
+        print("AFLT events", len(ds.lot_changes), "shares", actual)
+        assert actual == expected
+        if not events:
+            assert result.counters["lot_unverified"] > 0
