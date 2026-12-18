@@ -1,4 +1,5 @@
 """Fixed-host read-only T-Invest transport."""
+import asyncio
 import os
 import random
 import ssl
@@ -27,7 +28,9 @@ class BrokerError(RuntimeError):
     """Sanitized failure safe to write to the job log."""
 
 
-class TInvest:
+class _Transport:
+    asynchronous = False
+
     def __init__(self, token, *, ca_file=None, proxy=None, transport=None, sleep=time.sleep):
         if not token or not token.strip():
             raise BrokerError("TINVEST_TOKEN missing")
@@ -53,7 +56,8 @@ class TInvest:
                 proxy = httpx.Proxy(proxy, ssl_context=context if url.scheme == "https" else None)
             except (httpx.InvalidURL, ValueError):
                 raise BrokerError("invalid_proxy") from None
-        self.client = httpx.Client(
+        client_type = httpx.AsyncClient if self.asynchronous else httpx.Client
+        self.client = client_type(
             base_url=HOST, http2=True, verify=context, trust_env=False,
             follow_redirects=False, timeout=httpx.Timeout(15, connect=5),
             headers={"Authorization": f"Bearer {token}"}, transport=transport,
@@ -68,6 +72,8 @@ class TInvest:
         return cls(env.get("TINVEST_TOKEN"), ca_file=env.get("TINVEST_CA_FILE") or DEFAULT_CA,
                    proxy=env.get("TINVEST_HTTPS_PROXY"), **kwargs)
 
+
+class TInvest(_Transport):
     def __enter__(self):
         return self
 
@@ -105,4 +111,59 @@ class TInvest:
                 failure = type(error).__name__
             if attempt < 4:
                 self.sleep(max(delay + random.uniform(0, 0.15), min(reset, 60)))
+        raise BrokerError(failure)
+
+
+class L2Client(_Transport):
+    """One HTTP pool per window. No account or history operations."""
+    asynchronous = True
+
+    async def __aenter__(self):
+        await self.client.__aenter__()
+        return self
+
+    async def __aexit__(self, *exc):
+        await self.client.__aexit__(*exc)
+
+    async def book(self, uid, deadline):
+        try:
+            async with asyncio.timeout_at(deadline):
+                return await self._poll(uid, deadline)
+        except TimeoutError:
+            raise BrokerError("PollDeadline") from None
+
+    async def _poll(self, uid, deadline):
+        endpoint = "MarketDataService/GetOrderBook"
+        if endpoint not in ALLOWED:
+            raise BrokerError("Method outside read-only allowlist")
+        now = asyncio.get_running_loop().time
+        for attempt in range(2):
+            left = deadline - now()
+            if left <= 0:
+                raise BrokerError("PollDeadline")
+            pause = 0.3 + random.uniform(0, 0.15)
+            try:
+                response = await self.client.post(
+                    PREFIX + endpoint, json={"instrumentId": uid, "depth": 20},
+                    timeout=httpx.Timeout(min(15, left), connect=min(3, left)),
+                )
+                if now() >= deadline:
+                    raise BrokerError("PollDeadline")
+                if response.is_success:
+                    return response.json()
+                failure = f"HTTP {response.status_code}"
+                if response.status_code not in RETRYABLE:
+                    raise BrokerError(failure)
+                headers = response.headers
+                try:
+                    reset = float(headers.get("retry-after", headers.get("x-ratelimit-reset", "0")))
+                    pause = max(pause, reset - time.time() if reset > 1e9 else reset)
+                except ValueError:
+                    raise BrokerError(failure) from None
+            except httpx.TransportError as error:
+                failure = type(error).__name__
+            if attempt == 0:
+                if now() + pause >= deadline:
+                    raise BrokerError("PollDeadline")
+                await asyncio.sleep(pause)
         raise BrokerError(failure)

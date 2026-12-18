@@ -1,14 +1,13 @@
 """Capture L2 windows with per-book receipt timestamps."""
 import argparse
+import asyncio
 import json
 import math
-import time
-from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
 from .common import LIVE, MOSCOW, SIZES, append_rows, finish, quote, session_day, timestamp, utc_now
 from .preflight import open_client
-from .tinvest_client import BrokerError
+from .tinvest_client import BrokerError, L2Client
 from .warmup_instruments import CONFIG, session
 
 
@@ -63,24 +62,68 @@ def book_metrics(book, lot, received):
 
 def get_book(client, ticker, info, phase, target):
     book = client.call("MarketDataService/GetOrderBook", {"instrumentId": info["uid"], "depth": 20})
+    return _row(book, ticker, info, phase, target)
+
+
+def _row(book, ticker, info, phase, target):
     row = book_metrics(book, int(info["lot"]), utc_now())
     return dict(row, secid=ticker, uid=info["uid"], phase=phase, scheduled_at_utc=target.isoformat())
 
 
-def collect(client, instruments, path, phase, target):
-    def capture(item):
-        ticker, info = item
+POLL_SECONDS = 50
+
+
+async def collect(client, instruments, path, phase, target, deadline):
+    slots = asyncio.Semaphore(8)
+
+    async def capture(ticker, info):
         try:
-            return get_book(client, ticker, info, phase, target)
+            async with slots:
+                book = await client.book(info["uid"], deadline)
+                return _row(book, ticker, info, phase, target)
         except (BrokerError, KeyError, TypeError, ValueError) as error:
             reason = str(error) if isinstance(error, BrokerError) else type(error).__name__
             return dict(secid=ticker, phase=phase, scheduled_at_utc=target.isoformat(),
                         received_at_utc=utc_now().isoformat(), error=reason)
 
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        rows = list(pool.map(capture, instruments.items()))
+    rows = await asyncio.gather(*(capture(t, info) for t, info in instruments.items()))
     append_rows(path, rows)
     return sum(bool(row.get("valid")) for row in rows), sum("error" in row for row in rows)
+
+
+async def run_windows(settings, day, instruments, once):
+    rows = skipped = 0
+    errors = int(len(instruments) < 25)
+    path = LIVE / "raw" / str(day) / "orderbook_l2.jsonl"
+    clock = asyncio.get_running_loop().time
+    if once:
+        async with L2Client.from_env() as client:
+            rows, failures = await collect(client, instruments, path, "smoke", utc_now(),
+                                           clock() + POLL_SECONDS)
+            return finish(rows, errors + failures, skipped_polls=0)
+
+    interval = timedelta(seconds=settings["poll_seconds"])
+    for begin, end in settings["windows_msk"]:
+        target = datetime.fromisoformat(f"{day}T{begin}").replace(tzinfo=MOSCOW)
+        stop = datetime.fromisoformat(f"{day}T{end}").replace(tzinfo=MOSCOW)
+        delay = (target - utc_now()).total_seconds()
+        if delay > 0:
+            await asyncio.sleep(delay)
+        async with L2Client.from_env() as client:
+            while target <= stop:
+                delay = (target - utc_now()).total_seconds()
+                if delay > 0:
+                    await asyncio.sleep(delay)
+                left = POLL_SECONDS - max(0, (utc_now() - target).total_seconds())
+                if left <= 0:
+                    skipped += 1
+                else:
+                    count, failures = await collect(client, instruments, path, begin, target,
+                                                    clock() + left)
+                    rows += count
+                    errors += failures
+                target += interval
+    return finish(rows, errors + skipped, skipped_polls=skipped)
 
 
 def main():
@@ -89,31 +132,11 @@ def main():
     args = parser.parse_args()
     settings = json.loads(CONFIG.read_text(encoding="utf-8"))
     day = session_day()
-    rows = errors = 0
     with open_client("public_l2") as client:
         snapshot = session(client, day)
-        if not snapshot["is_trading_day"]:
-            return finish(0, status="non_trading_day")
-        instruments = snapshot["instruments"]
-        errors += int(len(instruments) < 25)
-        path = LIVE / "raw" / str(day) / "orderbook_l2.jsonl"
-        now = utc_now()
-        if args.once:
-            count, failures = collect(client, instruments, path, "smoke", now)
-            return finish(count, failures + errors)
-        interval = timedelta(seconds=settings["poll_seconds"])
-        for begin, end in settings["windows_msk"]:
-            target = datetime.fromisoformat(f"{day}T{begin}").replace(tzinfo=MOSCOW)
-            stop = datetime.fromisoformat(f"{day}T{end}").replace(tzinfo=MOSCOW)
-            while target <= stop:
-                now = utc_now()
-                if now <= target + interval:
-                    time.sleep(max(0, (target - now).total_seconds()))
-                    count, failures = collect(client, instruments, path, begin, target)
-                    rows += count
-                    errors += failures
-                target += interval
-    return finish(rows, errors)
+    if not snapshot["is_trading_day"]:
+        return finish(0, status="non_trading_day", skipped_polls=0)
+    return asyncio.run(run_windows(settings, day, snapshot["instruments"], args.once))
 
 
 if __name__ == "__main__":

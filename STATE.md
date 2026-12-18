@@ -1,7 +1,7 @@
 ---
 date: 2026-12-10
 date_kind: created
-updated: 2026-12-16
+updated: 2026-12-18
 ---
 
 # Состояние ML Geek v2
@@ -23,7 +23,7 @@ updated: 2026-12-16
 - [H-019](docs/research/h019-opening-execution-protocol.md) неопределённа. Аномалия VTBR воспроизведена, масштаб единиц расходился в 5 000 раз. До экономического повтора проверить датированные лоты и входы.
 - [H-021](docs/research/h021-reproducibility.md) остаётся диагностикой с закреплённым входом. [H-022](experiments/hypotheses/H-022.md) предзарегистрирована на forward 2027, 0 попыток.
 - [Движок](docs/research/step22-backtest-engine.md) учитывает пустые бары, часы тикеров, L2-стресс и CPCV/PBO. [Учёт](docs/research/step25-portfolio-accounting.md) разделяет право и выплату, кэш 0%, LQDT, долг НДФЛ и маржин-колл.
-- На 13.12.2026 последний локальный статус сборщика `job_failed`. Live L2 требует проверки транспорта и покрытия, Paper заблокирован. [Preflight](docs/research/step21-live-execution.md#preflight).
+- Live L2. Сессия 16.12.2026 исключена из профиля из-за отставания часов и потерь связи. 18.12 через Alpine прошли Probe, Warmup и история SBER. Порог A — минимум 3 чистые полные сессии, перезагрузка Windows и реконнект Fixnet. Порог B — 10–20 чистых сессий для калибровки. Paper заблокирован. [Preflight](docs/research/step21-live-execution.md#preflight).
 
 ## Приёмка
 
