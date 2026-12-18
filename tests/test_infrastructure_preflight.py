@@ -17,7 +17,8 @@ from trading_model.types import Instrument
     (httpx.ConnectTimeout, "timeout"),
     (None, "http_refused"),
 ])
-def test_local_and_probe_redact(failure, reason):
+def test_local_and_probe_redact(failure, reason, monkeypatch):
+    monkeypatch.setattr("trading_model.live.preflight._output", lambda *args: "")
     from trading_model.live.preflight import check
 
     secrets = ("fake_token", "fake_account", "fake_user", "fake_password")
@@ -42,7 +43,8 @@ def test_local_and_probe_redact(failure, reason):
     assert all(secret not in json.dumps(result) for secret in secrets)
 
 
-def test_paper_and_empty_profile(tmp_path):
+def test_paper_and_empty_profile(tmp_path, monkeypatch):
+    monkeypatch.setattr("trading_model.live.preflight._output", lambda *args: "")
     from trading_model.live.preflight import check
 
     output = tmp_path / "profile.parquet"

@@ -2,6 +2,8 @@
 import argparse
 import json
 import os
+import re
+import subprocess
 from datetime import timedelta
 from math import isfinite
 
@@ -49,11 +51,42 @@ def open_client(mode):
     return TInvest.from_env()
 
 
+def _output(*args):
+    try:
+        proc = subprocess.run(args, capture_output=True, timeout=12, check=False)
+        if proc.returncode == 0:
+            return proc.stdout.decode("ascii", errors="replace")
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    return ""
+
+
+def service_state():
+    output = _output("sc.exe", "query", "W32Time")
+    # Numeric state precedes the invariant SCM state name even on localized Windows.
+    match = re.search(r":\s*[1-7]\s+(RUNNING|STOPPED|PAUSED|\w+_PENDING)\b", output)
+    return match[1].lower() if match else "unknown"
+
+
+def clock_sample():
+    output = _output("w32tm.exe", "/stripchart", "/computer:time.windows.com",
+                     "/samples:3", "/dataonly")
+    values = [float(s.replace(",", ".")) * 1000 for s in
+              re.findall(r"([+-]\d+[.,]\d+)s\s*$", output, re.MULTILINE)]
+    if len(values) != 3:
+        return "clock_unknown", None
+    worst = max(values, key=abs)
+    status = "clock_ok" if abs(worst) < 100 else "clock_warning" if abs(worst) <= 250 else "clock_skew"
+    return status, worst
+
+
 def check(mode, *, env=None, profile_path=DEFAULT_PROFILE_PATH, probe=False, **client_options):
     env = os.environ if env is None else env
     errors = local_errors(mode, env, profile_path)
     result = dict(mode=mode, network="not_checked", errors=errors,
                   route="explicit_proxy" if env.get("TINVEST_HTTPS_PROXY") else "direct")
+    result["w32time"] = service_state()
+    result["clock"], result["offset_ms"] = clock_sample() if probe else ("not_checked", None)
     try:
         client = TInvest.from_env(env, **client_options)
     except BrokerError as error:

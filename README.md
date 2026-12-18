@@ -1,7 +1,7 @@
 ---
 date: 2026-12-10
 date_kind: created
-updated: 2026-12-16
+updated: 2026-12-18
 ---
 
 # ML Geek v2
@@ -46,11 +46,11 @@ uv run --locked python experiments/stage1_ic_screener.py
 
 Начните с [конституции](AGENTS.md), затем выберите [окружение](docs/playbooks/01.md), [данные](docs/playbooks/02.md), [движок](docs/playbooks/03.md), [исполнение](docs/playbooks/04.md) или [модель](docs/playbooks/05.md). См. [ADR](docs/adr/), [роли](docs/roles/) и [правила](rules.md).
 
-Настройки перечислены в [.env.example](.env.example). Для прокси задайте `TINVEST_HTTPS_PROXY` в окружении. Локальная диагностика — `python -m trading_model.live.preflight public_l2`. Сетевую пробу согласуйте отдельно. Live L2 и Paper заблокированы. FORTS заморожен до получения датированных спецификаций. Команды сбора и новых прогонов выше требуют согласования.
+Настройки перечислены в [.env.example](.env.example). Для прокси задайте `TINVEST_HTTPS_PROXY` в окружении. Локальная диагностика — `python -m trading_model.live.preflight public_l2`. Сетевую пробу согласуйте отдельно. Локальный Preflight показывает статус W32Time. В режиме `--probe` дополнительно измеряется сдвиг часов. Через Alpine проверены транспорт и загрузка истории. Приёмка Live L2 открыта, Paper заблокирован. FORTS заморожен до получения датированных спецификаций. Команды сбора и новых прогонов выше требуют согласования.
 
 ### Execution profile
 
-Исторический L2-профиль строится командой `python -m trading_model.live.build_execution_profile` и сохраняется как `configs/calibrated_execution_profile.parquet`. Этот файл не хранится в Git.
+Исторический L2-профиль строится командой `python -m trading_model.live.build_execution_profile` и сохраняется как `configs/calibrated_execution_profile.parquet`. Этот файл не хранится в Git. При сборке исключаются московские даты из `excluded_sessions` в [конфигурации](configs/live.json), включая 16 декабря 2026 года. При отсутствии пригодных сессий прежний файл не обновляется. Проверяйте `profile_refreshed` и `audit_errors` в JSON журнала PostMarket.
 
 В `fills.parquet` колонка `execution_source` показывает источник исполнения. Исторический L2 с последней сессией до дня исполнения получает метку `l2_profile`, эвристика — `heuristic_fallback:<reason>`, принудительное исполнение — `forced_fixed_spread`. Для ручного `Fill` без метки предусмотрено `unknown`. Ретроспективный режим помечает применение L2 как `l2_profile_stress`. Его диагностика ёмкости не входит в основной журнал. Сценарий `STRESS_2X` сам по себе сохраняет исторический режим.
 

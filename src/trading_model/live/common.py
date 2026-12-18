@@ -72,6 +72,9 @@ def session_day():
     return utc_now().astimezone(MOSCOW).date()
 
 
-def finish(rows, errors=0, status="ok"):
-    print(json.dumps(dict(rows_written=rows, errors_count=errors, status=status)))
-    return int(errors > 0 or (rows == 0 and status == "ok"))
+def finish(rows, errors=0, status="ok", **details):
+    failed = errors > 0 or (rows == 0 and status == "ok")
+    if failed and status == "ok":
+        status = "job_failed"
+    print(json.dumps(dict(rows_written=rows, errors_count=errors, status=status, **details)))
+    return int(failed)

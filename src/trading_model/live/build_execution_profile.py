@@ -17,7 +17,9 @@ class EmptyProfile(ValueError):
 
 
 def build(root=LIVE, output=OUTPUT):
-    fraction = json.loads(CONFIG.read_text(encoding="utf-8"))["depth_fraction"]
+    settings = json.loads(CONFIG.read_text(encoding="utf-8"))
+    fraction = settings["depth_fraction"]
+    excluded = set(settings["excluded_sessions"])
     if not 0 < fraction <= .20:
         raise ValueError("Invalid L2 depth fraction")
     groups = defaultdict(list)
@@ -25,6 +27,8 @@ def build(root=LIVE, output=OUTPUT):
         for row in pl.read_parquet(path).iter_rows(named=True):
             if row["valid"] and row["phase"] != "smoke":
                 stamp = timestamp(row["orderbook_ts_utc"]).astimezone(MOSCOW)
+                if stamp.date().isoformat() in excluded:
+                    continue
                 groups[row["secid"], stamp.hour].append((stamp.date(), row))
     report = []
     for (secid, hour), observations in sorted(groups.items()):
