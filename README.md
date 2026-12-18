@@ -48,6 +48,8 @@ uv run --locked python experiments/stage1_ic_screener.py
 
 Настройки перечислены в [.env.example](.env.example). Для прокси задайте `TINVEST_HTTPS_PROXY` в окружении. Локальная диагностика — `python -m trading_model.live.preflight public_l2`. Сетевую пробу согласуйте отдельно. Локальный Preflight показывает статус W32Time. В режиме `--probe` дополнительно измеряется сдвиг часов. Через Alpine проверены транспорт и загрузка истории. Приёмка Live L2 открыта, Paper заблокирован. FORTS заморожен до получения датированных спецификаций. Команды сбора и новых прогонов выше требуют согласования.
 
+Для `scripts/collectors/check_minute_tinvest.py` можно передать `--proxy`. Он имеет приоритет над `TINVEST_HTTPS_PROXY`; без обоих переменная прокси не используется. `--lot-size` означает текущий размер лота инструмента в T-Invest: GetCandles возвращает объём в текущих лотах, а не в исторических лотах даты.
+
 ### Execution profile
 
 Исторический L2-профиль строится командой `python -m trading_model.live.build_execution_profile` и сохраняется как `configs/calibrated_execution_profile.parquet`. Этот файл не хранится в Git. При сборке исключаются московские даты из `excluded_sessions` в [конфигурации](configs/live.json), включая 16 декабря 2026 года. При отсутствии пригодных сессий прежний файл не обновляется. Проверяйте `profile_refreshed` и `audit_errors` в JSON журнала PostMarket.
