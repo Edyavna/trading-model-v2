@@ -37,3 +37,5 @@ updated: 2026-12-20
 <!-- registry:end -->
 
 [H-027](docs/research/h027-regime-lqdt-protocol.md#результаты) — `stop`. Base 44,54% против 32,31% у акций и 51,29% у LQDT. Одна попытка.
+
+[H-028–H-030](docs/research/h028-h030-futoi-commodities-protocol.md) — предрегистрация FUTOI и рублёвого сырья. Только синтетика, 0 попыток.

@@ -24,8 +24,19 @@ def snapshot(root, *, local=True):
         paths = sorted(artifacts.glob("stage1-*.json")) + sorted(artifacts.glob("runs/*/report.json"))
     for path in paths:
         report = json.loads(path.read_text(encoding="utf-8"))
-        run_id = report["run_id"]
-        if not re.fullmatch(r"[A-Za-z0-9._-]+", run_id) or not report["results"]:
+        run_id = report.get("run_id") if isinstance(report, dict) else None
+        if not isinstance(run_id, str) or not re.fullmatch(r"[A-Za-z0-9._-]+", run_id):
+            raise ValueError(f"Invalid report identity or empty results: {path}")
+        if "results" not in report:
+            single = re.fullmatch(r"h([0-9]{3})-[A-Za-z0-9][A-Za-z0-9._-]*", run_id)
+            status = report.get("status")
+            if (not single or not isinstance(status, str) or not re.fullmatch(r"[a-z0-9_]+", status)
+                    or report.get("evaluated", True) is not True):
+                raise ValueError(f"Invalid single-hypothesis report: {path}")
+            report["results"] = {f"H-{single[1]}": {"status": status, "evaluated": True}}
+        if (not isinstance(report["results"], dict) or not report["results"]
+                or any(not isinstance(item, dict) or not isinstance(item.get("status"), str)
+                       for item in report["results"].values())):
             raise ValueError(f"Invalid report identity or empty results: {path}")
         if run_id in reports and reports[run_id] != report:
             raise ValueError(f"Conflicting reports for {run_id}")

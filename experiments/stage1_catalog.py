@@ -5,7 +5,6 @@ from datetime import UTC, datetime
 
 import numpy as np
 import polars as pl
-from stage1_ic_screener import ROOT, TABLES, load_panel, matrix, momentum, price_inputs, write_json
 
 from trading_model.experiment import manifest_hash
 from trading_model.stage1 import (
@@ -22,6 +21,27 @@ from trading_model.stage1 import (
     summarize,
     trailing,
 )
+
+if __package__:
+    from .stage1_ic_screener import (
+        ROOT,
+        TABLES,
+        load_panel,
+        matrix,
+        momentum,
+        price_inputs,
+        write_json,
+    )
+else:
+    from stage1_ic_screener import (
+        ROOT,
+        TABLES,
+        load_panel,
+        matrix,
+        momentum,
+        price_inputs,
+        write_json,
+    )
 
 
 def downside_beta(stock, market):
