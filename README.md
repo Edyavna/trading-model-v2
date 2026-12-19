@@ -1,7 +1,7 @@
 ---
 date: 2026-12-10
 date_kind: created
-updated: 2026-12-19
+updated: 2026-12-20
 ---
 
 # ML Geek v2
@@ -72,4 +72,4 @@ CI проверяет SHA вершины PR относительно базов�
 
 Лоты акций Dev хранятся в schema v2 с уровнями `direct_publication` и `verified_stationary_baseline`. Проверка выполняется через `scripts/collectors/check_dev_equity_lots.py --offline` и `--verify-dra --year 2025`; отчёт движка содержит `lot_tier1_fills` и `lot_tier2_fills`.
 
-H-027 preregistration only. The [module](experiments/h027_regime_lqdt.py) accepts a positional run ID (h027- prefix). Dev execution is deferred.
+H-027 preregistration only. The [module](experiments/h027_regime_lqdt.py) accepts a positional run ID (h027- prefix). The CLI writes JSON to stdout and `artifacts/runs/<run_id>/report.json`, with diagnostics on stderr. Existing run directories are rejected. Dev execution is deferred.

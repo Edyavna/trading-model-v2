@@ -1,7 +1,9 @@
 """Preregistered H-027. Explicit invocation only."""
 
+import json
 from datetime import date
 from math import prod
+from pathlib import Path
 
 import numpy as np
 
@@ -11,7 +13,7 @@ from trading_model.data_view import load_opening_dev, opening_schedule
 from trading_model.engine import BacktestEngine, EngineConfig
 from trading_model.execution import ExecutionConfig
 from trading_model.metrics import daily_rows, paired_bootstrap_interval
-from trading_model.types import Instrument
+from trading_model.types import MOSCOW, Instrument
 
 
 def risk_free(days, rates):
@@ -74,8 +76,15 @@ def run_path(dataset, stress, regimes):
     return engine.run_openings(dataset, regimes=regimes)
 
 
-def trajectory(dataset, stress, regimes):
+def trajectory(dataset, stress, regimes, *, opening_days=None):
     result = run_path(dataset, stress, regimes)
+    if opening_days is not None:
+        opening_days.update(str(ts.astimezone(MOSCOW).date()) for ts, _, _ in result.fills)
+        for skip in result.skips:
+            if skip["reason"] == "price_scale":
+                raise ValueError("Unresolved archive price scale")
+            if skip["reason"] != "stale_mark":
+                opening_days.add(skip["day"])
     rows = daily_rows(result)
     levels = np.array([result.initial_capital] + [row["equity"] for row in rows])
     returns = levels[1:] / levels[:-1] - 1
@@ -131,12 +140,19 @@ def evaluate(dataset, benchmark):
         RUSFAR=risk_free(days, rates),
         decisions={str(d): v for d, v in signals.items()},
     )
+    opening_days = set(report["decisions"])
+    anomalies = [entry for entry in dataset.opening_audit if not entry["valid"]]
+    report["opening_audit_anomalies"] = anomalies
     for case in ("base", "stress"):
         rows = report[case] = {}
         returns = {}
         for name, flags in paths.items():
-            rows[name], returns[name] = trajectory(dataset, case == "stress", flags)
+            rows[name], returns[name] = trajectory(
+                dataset, case == "stress", flags, opening_days=opening_days
+            )
         rows["intervals"] = {k: bootstrap(returns["candidate"], returns[k]) for k in controls}
+    if any(entry["day"] in opening_days for entry in anomalies):
+        raise ValueError("Unresolved archive price scale")
     base, stress = report["base"], report["stress"]
     report["status"] = decision_status(
         base["candidate"]["total"],
@@ -150,27 +166,33 @@ def evaluate(dataset, benchmark):
     return report
 
 
-def run_h027(run_id):
+def run_h027(run_id, *, output_root=Path("artifacts/runs")):
     import re
-    from pathlib import Path
 
     from scripts.verify_data_manifest import verify
 
     if not re.fullmatch(r"h027-[a-zA-Z0-9_-]+", run_id):
         raise ValueError("Invalid run id")
+    folder = Path(output_root) / run_id
+    folder.mkdir(parents=True, exist_ok=False)
     verify(Path.cwd())
     dataset, benchmark = load_opening_dev(
         lambda prices, calendar, i, members: tuple(sorted(members)), daily_lqdt=True
     )
-    if any(not entry["valid"] for entry in dataset.opening_audit):
-        raise ValueError("Unresolved archive price scale")
-    return dict(run_id=run_id, **evaluate(dataset, benchmark))
+    report = dict(run_id=run_id, **evaluate(dataset, benchmark))
+    payload = json.dumps(report, default=str, allow_nan=False)
+    (folder / "report.json").write_text(payload, encoding="utf8")
+    return report
 
 
 if __name__ == "__main__":
     import argparse
-    import json
+    import sys
+    from contextlib import redirect_stdout
 
     parser = argparse.ArgumentParser()
     parser.add_argument("run_id")
-    print(json.dumps(run_h027(parser.parse_args().run_id), default=str, allow_nan=False))
+    args = parser.parse_args()
+    with redirect_stdout(sys.stderr):
+        report = run_h027(args.run_id)
+    print(json.dumps(report, default=str, allow_nan=False))
