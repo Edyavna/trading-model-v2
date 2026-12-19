@@ -197,5 +197,26 @@
         "evaluated": true
       }
     }
+  },
+  {
+    "run_id": "adr005-20261219-batch1",
+    "results": {
+      "H-023": {
+        "status": "failed_adr005",
+        "evaluated": true
+      },
+      "H-024": {
+        "status": "failed_adr005",
+        "evaluated": true
+      },
+      "H-025": {
+        "status": "failed_adr005",
+        "evaluated": true
+      },
+      "H-026": {
+        "status": "failed_adr005",
+        "evaluated": true
+      }
+    }
   }
 ]

@@ -6,7 +6,7 @@ updated: 2026-12-19
 
 # Последний статус гипотез
 
-Прогонов: 11. N_trials: 32.
+Прогонов: 12. N_trials: 36.
 
 | Гипотеза | Статус | Прогон |
 | --- | --- | --- |
@@ -27,3 +27,7 @@ updated: 2026-12-19
 | H-019 | `inconclusive` | `h019-20261219-step2b` |
 | H-020 | `diagnostic_one_year` | `20261211T081235518978Z` |
 | H-021 | `diagnostic_one_year` | `20261211T184550546061Z` |
+| H-023 | `failed_adr005` | `adr005-20261219-batch1` |
+| H-024 | `failed_adr005` | `adr005-20261219-batch1` |
+| H-025 | `failed_adr005` | `adr005-20261219-batch1` |
+| H-026 | `failed_adr005` | `adr005-20261219-batch1` |

@@ -19,6 +19,7 @@ updated: 2026-12-19
 
 ## Исследования и исполнение
 
+- [H-023–H-026](docs/research/stage1-h023-h026-prereg.md#результаты) — 4 из 4 `failed_adr005`. У H-026 годовой критерий выполнен в 2 из 4 лет.
 - Stage 1 без допуска. H-005 на паузе. Учитывать исправление клиппинга и [повторы](docs/research/stage1-first-five-results.md) по [ADR-005](docs/adr/ADR-005.md).
 - [H-019](docs/research/h019-controlled-rerun.md) — контролируемый повтор завершён, `inconclusive`. Все парные 95% интервалы включают ноль.
 - [H-021](docs/research/h021-reproducibility.md) остаётся диагностикой с закреплённым входом. [H-022](experiments/hypotheses/H-022.md) предзарегистрирована на forward 2027, 0 попыток.
@@ -32,5 +33,5 @@ updated: 2026-12-19
 <!-- registry:start -->
 ## Реестр экспериментов
 
-Прогонов: 11. `N_trials=32`.
+Прогонов: 12. `N_trials=36`.
 <!-- registry:end -->
