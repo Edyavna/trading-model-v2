@@ -33,9 +33,9 @@ updated: 2026-12-20
 <!-- registry:start -->
 ## Реестр экспериментов
 
-Прогонов: 13. `N_trials=37`.
+Прогонов: 14. `N_trials=40`.
 <!-- registry:end -->
 
 [H-027](docs/research/h027-regime-lqdt-protocol.md#результаты) — `stop`. Base 44,54% против 32,31% у акций и 51,29% у LQDT. Одна попытка.
 
-[H-028–H-030](docs/research/h028-h030-futoi-commodities-protocol.md) — предрегистрация FUTOI и рублёвого сырья. Только синтетика, 0 попыток.
+[H-028–H-030](docs/research/h028-h030-futoi-commodities-protocol.md#результаты) — H-028 diagnostic_pass, H-029 и H-030 diagnostic_fail. В certified_2025 у H-028 оба ДИ включают ноль. Торгового допуска нет.
