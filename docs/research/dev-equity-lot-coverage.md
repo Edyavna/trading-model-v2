@@ -70,6 +70,6 @@ uv run --locked --extra dev python scripts/collectors/check_dev_equity_lots.py -
 
 Предварительные уведомления для сверки с окончательными решениями — [ASTR](https://www.moex.com/n64562), [EUTR](https://www.moex.com/n65107), [POSI](https://www.moex.com/n38914), [SVCB](https://www.moex.com/n65794), [UGLD](https://www.moex.com/n65320), [WUSH](https://www.moex.com/n53365), [YDEX](https://www.moex.com/n69475), [IVAT](https://www.moex.com/n69785), [OZPH](https://www.moex.com/n73907).
 
-## Итог schema v2 (2026-12-18)
+## Итог schema v2 (2026-12-19)
 
-Каталог расширен до 98 Top-50 кодов и 112 событий. Офлайн-аудит даёт 82/82 Top-40 и 98/98 Top-50, `remainders=0`, `unexplained_monthly_minute_gcd={}`. Tier 1 содержит прямые публикации, включая девять IPO. Tier 2 содержит только первую запись SECID и разделён на `moex_lot_before`, `moex_dra_2025` и `stationary_volume_gcd`. OZPH имеет DRA lot 10. Месячный НОД минут равен 10 до и после 2025-10, кроме 2025-10-27, где локальные 59 утренних баров имеют единичные объёмы. Это окно покрывается `configs/dev_minute_units.json` и не является сменой лота.
+Каталог расширен до 98 Top-50 кодов и 112 событий. Разбивка якорей: 45 direct_publication, 7 moex_lot_before, 49 moex_dra_2025, 11 stationary_volume_gcd. Офлайн-аудит даёт 82/82 Top-40 и 98/98 Top-50, `remainders=0`, `unexplained_monthly_minute_gcd={}`. Tier 1 содержит прямые публикации, включая девять IPO. Tier 2 содержит только первую запись SECID и разделён на `moex_lot_before`, `moex_dra_2025` и `stationary_volume_gcd`. OZPH имеет DRA lot 10. Месячный НОД минут равен 10 до и после 2025-10, кроме 2025-10-27, где локальные 59 утренних баров имеют единичные объёмы. Это окно покрывается `configs/dev_minute_units.json` и не является сменой лота.

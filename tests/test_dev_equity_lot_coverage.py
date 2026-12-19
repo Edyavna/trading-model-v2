@@ -182,7 +182,8 @@ def test_dra_ozon_new_issue(audit):
     new = ("RU000A10CW95", 1)
     terms = {("OZON", date(2025, 9, 26)): old, ("OZON", date(2025, 9, 27)): new}
     assert audit.compare_dra(terms, {}, {}) == (0, set())
-    assert audit.compare_dra({("OZON", date(2025, 11, 11)): old}, {"OZON": [e for e in read_lots() if e.secid == "OZON"]}, {})[0] == 0
+    with pytest.raises(ValueError, match="ISIN"):
+        audit.compare_dra({("OZON", date(2025, 11, 11)): old}, {"OZON": [e for e in read_lots() if e.secid == "OZON"]}, {})
 
 
 def test_dra_rejects_remainder(audit):
@@ -222,3 +223,11 @@ def test_html_row_without_isin(audit):
     with pytest.raises(ValueError, match="missing table"):
         audit.table(body, "ABC", 100, 10)
     assert audit.table(body, "XYZ", 100, 10) == "RU0000000002"
+
+
+def test_dra_anchor_presence_guard(audit):
+    baseline = event("ABC", lot=10)
+    baseline = LotChange("ABC", "TQBR", date(2021, 4, 1), datetime(2021, 3, 1, tzinfo=MOSCOW), 10, "https://iss.moex.com/iss/archives/files/stock_dra_trade_params_archive.json", "verified_stationary_baseline", "moex_dra_2025")
+    audit.validate_dra_anchors({("ABC", date(2025, 1, 3)): ("RU0000000001", 10)}, {"ABC": [baseline]})
+    with pytest.raises(ValueError, match="missing matching"):
+        audit.validate_dra_anchors({}, {"ABC": [baseline]})

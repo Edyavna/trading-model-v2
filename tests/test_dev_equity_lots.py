@@ -18,7 +18,7 @@ ROW = dict(secid="SBER", board="TQBR", effective_from="2025-08-01",
 
 def read(tmp_path, *rows):
     path = tmp_path / "lots.json"
-    path.write_text(json.dumps(dict(schema_version=2, events=[dict(e, evidence_tier=e.get("evidence_tier", "direct_publication")) for e in rows])))
+    path.write_text(json.dumps(dict(schema_version=2, events=[dict(e, evidence_tier=e.get("evidence_tier", "direct_publication"), source=("https://iss.moex.com/iss/archives/files/stock_dra_trade_params_archive.json" if e.get("anchor_type")=="moex_dra_2025" else "dev_volume_gcd_2021_2025" if e.get("anchor_type")=="stationary_volume_gcd" else e["source"])) for e in rows])))
     return dv.read_lots(path)
 
 
@@ -197,3 +197,15 @@ def test_tier_fill_counters_and_pit_transition(tmp_path):
     assert direct.counters["lot_tier1_fills"] == len(direct.fills)
     late = engine().run(Buy(), data(read(tmp_path, dict(ROW, published_date="2025-08-01")), NOW, NOW + MIN))
     assert not late.fills and late.counters["lot_not_yet_published"] >= 1
+
+
+def test_anchor_source_linkage(tmp_path):
+    for anchor, source in [("moex_lot_before", "https://www.moex.com/n92172"),
+                          ("moex_dra_2025", "https://iss.moex.com/iss/archives/files/stock_dra_trade_params_archive.json"),
+                          ("stationary_volume_gcd", "dev_volume_gcd_2021_2025")]:
+        row = dict(ROW, evidence_tier="verified_stationary_baseline", anchor_type=anchor, source=source)
+        assert read(tmp_path, row)[0].anchor_type == anchor
+    bad = tmp_path / "bad.json"
+    bad.write_text(json.dumps({"schema_version": 2, "events": [dict(ROW, evidence_tier="verified_stationary_baseline", anchor_type="stationary_volume_gcd")] }))
+    with pytest.raises(ValueError):
+        dv.read_lots(bad)

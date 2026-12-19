@@ -42,11 +42,15 @@ class LotChange:
     lot: int
     source: str
     evidence_tier: str = "direct_publication"
+    anchor_type: str | None = None
 
     def __post_init__(self):
         if (type(self.lot) is not int or self.lot <= 0 or self.board != "TQBR"
                 or self.known.utcoffset() is None
-                or self.evidence_tier not in {"direct_publication", "verified_stationary_baseline"}):
+                or self.evidence_tier not in {"direct_publication", "verified_stationary_baseline"}
+                or self.evidence_tier == "direct_publication" and self.anchor_type is not None
+                or self.evidence_tier == "verified_stationary_baseline"
+                and self.anchor_type not in {"moex_lot_before", "moex_dra_2025", "stationary_volume_gcd"}):
             raise ValueError("Invalid equity lot event")
 
 

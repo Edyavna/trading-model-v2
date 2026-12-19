@@ -313,9 +313,12 @@ class _Simulation:
         if published:
             self.ledger.apply_lot_change(event)
 
-    def lot_at(self, ticker, ts):
+    def _lot_event_at(self, ticker, ts):
         day = ts.astimezone(MOSCOW).date()
-        event = next((e for e in reversed(self.lots[ticker]) if e.effective <= day), None)
+        return next((e for e in reversed(self.lots[ticker]) if e.effective <= day), None)
+
+    def lot_at(self, ticker, ts):
+        event = self._lot_event_at(ticker, ts)
         if event is None:
             self.counters["lot_unverified"] += 1
         elif event.known > ts:
@@ -466,7 +469,7 @@ class _Simulation:
     def book_fill(self, fill, bar, requested):
         self.record(fill, bar.end)
         if bar.secid in self.lots:
-            active_lot = self.lot_at(bar.secid, bar.end)
+            active_lot = self._lot_event_at(bar.secid, bar.end)
             if active_lot is not None:
                 self.counters["lot_tier2_fills" if active_lot.evidence_tier == "verified_stationary_baseline"
                                else "lot_tier1_fills"] += 1

@@ -104,6 +104,24 @@ def jumps(months, history):
 
 def offline(frame, histories, events):
     data = volumes(members(frame, 50), range(2021, 2026))
+    for event in events:
+        if event.evidence_tier != "verified_stationary_baseline":
+            continue
+        later = sorted(e.effective for e in histories.get(event.secid, ()) if e.effective > event.effective)
+        stop = later[0] if later else END + timedelta(days=1)
+        rows = [r for day, r in data.get(event.secid, {}).items() if event.effective <= day < stop]
+        positive = [r for r in rows if r[1] > 0 and r[3] > 0]
+        require(positive, f"{event.secid} Tier 2 has no positive interval data")
+        minute_gcd = 0
+        daily_gcd = 0
+        for daily, _, minute, _ in positive:
+            daily_gcd = gcd(daily_gcd, daily)
+            minute_gcd = gcd(minute_gcd, minute)
+        require(minute_gcd == event.lot, f"{event.secid} Tier 2 minute GCD {minute_gcd} != lot {event.lot}")
+        require(daily_gcd % event.lot == 0, f"{event.secid} Tier 2 daily GCD remainder")
+        if event.anchor_type == "stationary_volume_gcd":
+            require(sum(r[3] for r in positive) >= 50000,
+                    f"{event.secid} stationary baseline has fewer than 50000 minute bars")
     changes = {}
     for ticker, rows in data.items():
         monthly = defaultdict(int)
@@ -312,7 +330,10 @@ def compare_dra(records, histories, data):
         if event:
             require(event.lot == lot, f"{code} {day} DRA lot mismatch")
             if code == "OZON":
-                require(isin in {"US69269L1044", "RU000A10CW95"}, "OZON DRA ISIN mismatch")
+                if event.evidence_tier == "direct_publication":
+                    require(isin == "RU000A10CW95", "OZON DRA ISIN mismatch")
+                else:
+                    require(isin in {"US69269L1044", "RU000A10CW95"}, "OZON DRA ISIN mismatch")
     for code, days in data.items():
         for day, (daily, _, minute, _) in days.items():
             key = code, day
@@ -345,6 +366,7 @@ def dra(client, tickers, histories):
         total += count
         print(month, "rows", count, "selected", len(part))
     require(len(months) == 12, "Incomplete DRA year")
+    validate_dra_anchors(records, histories)
     data = volumes(tickers, [2025])
     require(any(days for days in data.values()), "Missing Dev data for DRA")
     matched, gaps = compare_dra(records, histories, data)
@@ -356,6 +378,23 @@ def dra(client, tickers, histories):
         print("gap" if missing else "matched", "daily", sum(r[1] for r in sample), "minutes", sum(r[3] for r in sample))
     print("missing by date", dict(Counter(str(day) for _, day in gaps)))
     require(all(day == date(2025, 2, 6) for _, day in gaps), "Unexpected DRA gaps")
+
+
+def validate_dra_anchors(records, histories):
+    for code, rows in histories.items():
+        baseline = next((e for e in rows if e.evidence_tier == "verified_stationary_baseline"), None)
+        if not baseline:
+            continue
+        if baseline.anchor_type == "moex_dra_2025":
+            terms = [lot for (secid, _), (_, lot) in records.items() if secid == code]
+            require(terms and baseline.lot in terms, f"{code} missing matching DRA 2025 baseline")
+        elif baseline.anchor_type == "stationary_volume_gcd":
+            has_later_direct = any(e.evidence_tier == "direct_publication" and e.effective > baseline.effective
+                                   for e in rows)
+            if not has_later_direct:
+                require(not any(secid == code for secid, _ in records),
+                        f"{code} stationary baseline unexpectedly present in DRA 2025")
+    return None
 
 
 def main(argv=None):

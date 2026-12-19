@@ -357,8 +357,8 @@
     {
       "secid": "ASTR",
       "board": "TQBR",
-      "effective_from": "2024-05-02",
-      "published_date": "2024-05-01",
+      "effective_from": "2023-10-13",
+      "published_date": "2023-10-11",
       "lot": 1,
       "source": "https://www.moex.com/n64562",
       "evidence_tier": "direct_publication"
@@ -366,8 +366,8 @@
     {
       "secid": "EUTR",
       "board": "TQBR",
-      "effective_from": "2024-04-01",
-      "published_date": "2024-03-31",
+      "effective_from": "2023-11-21",
+      "published_date": "2023-11-03",
       "lot": 1,
       "source": "https://www.moex.com/n65107",
       "evidence_tier": "direct_publication"
@@ -375,8 +375,8 @@
     {
       "secid": "POSI",
       "board": "TQBR",
-      "effective_from": "2022-10-03",
-      "published_date": "2022-10-02",
+      "effective_from": "2021-12-17",
+      "published_date": "2021-12-16",
       "lot": 1,
       "source": "https://www.moex.com/n38914",
       "evidence_tier": "direct_publication"
@@ -384,8 +384,8 @@
     {
       "secid": "SVCB",
       "board": "TQBR",
-      "effective_from": "2024-04-01",
-      "published_date": "2024-03-31",
+      "effective_from": "2023-12-15",
+      "published_date": "2023-12-01",
       "lot": 100,
       "source": "https://www.moex.com/n65794",
       "evidence_tier": "direct_publication"
@@ -393,8 +393,8 @@
     {
       "secid": "UGLD",
       "board": "TQBR",
-      "effective_from": "2024-04-01",
-      "published_date": "2024-03-31",
+      "effective_from": "2023-11-22",
+      "published_date": "2023-11-14",
       "lot": 1000,
       "source": "https://www.moex.com/n65320",
       "evidence_tier": "direct_publication"
@@ -402,8 +402,8 @@
     {
       "secid": "WUSH",
       "board": "TQBR",
-      "effective_from": "2024-06-03",
-      "published_date": "2024-06-02",
+      "effective_from": "2022-12-14",
+      "published_date": "2022-12-05",
       "lot": 1,
       "source": "https://www.moex.com/n53365",
       "evidence_tier": "direct_publication"
@@ -411,8 +411,8 @@
     {
       "secid": "YDEX",
       "board": "TQBR",
-      "effective_from": "2024-11-01",
-      "published_date": "2024-10-31",
+      "effective_from": "2024-07-08",
+      "published_date": "2024-05-14",
       "lot": 1,
       "source": "https://www.moex.com/n69475",
       "evidence_tier": "direct_publication"
@@ -420,8 +420,8 @@
     {
       "secid": "IVAT",
       "board": "TQBR",
-      "effective_from": "2025-10-01",
-      "published_date": "2025-09-30",
+      "effective_from": "2024-06-04",
+      "published_date": "2024-05-29",
       "lot": 1,
       "source": "https://www.moex.com/n69785",
       "evidence_tier": "direct_publication"
@@ -429,8 +429,8 @@
     {
       "secid": "OZPH",
       "board": "TQBR",
-      "effective_from": "2025-09-01",
-      "published_date": "2025-08-31",
+      "effective_from": "2024-10-17",
+      "published_date": "2024-10-11",
       "lot": 10,
       "source": "https://www.moex.com/n73907",
       "evidence_tier": "direct_publication"
@@ -453,7 +453,7 @@
       "lot": 1,
       "source": "https://iss.moex.com/iss/archives/files/stock_dra_trade_params_archive.json",
       "evidence_tier": "verified_stationary_baseline",
-      "anchor_type": "stationary_volume_gcd"
+      "anchor_type": "moex_dra_2025"
     },
     {
       "secid": "AKRN",
@@ -551,7 +551,7 @@
       "effective_from": "2021-04-01",
       "published_date": "2021-03-31",
       "lot": 1,
-      "source": "https://iss.moex.com/iss/archives/files/stock_dra_trade_params_archive.json",
+      "source": "dev_volume_gcd_2021_2025",
       "evidence_tier": "verified_stationary_baseline",
       "anchor_type": "stationary_volume_gcd"
     },
@@ -641,9 +641,9 @@
       "effective_from": "2021-04-01",
       "published_date": "2021-03-31",
       "lot": 1,
-      "source": "https://iss.moex.com/iss/archives/files/stock_dra_trade_params_archive.json",
+      "source": "dev_volume_gcd_2021_2025",
       "evidence_tier": "verified_stationary_baseline",
-      "anchor_type": "moex_dra_2025"
+      "anchor_type": "stationary_volume_gcd"
     },
     {
       "secid": "LNZL",
@@ -681,7 +681,7 @@
       "effective_from": "2021-04-01",
       "published_date": "2021-03-31",
       "lot": 1,
-      "source": "https://iss.moex.com/iss/archives/files/stock_dra_trade_params_archive.json",
+      "source": "dev_volume_gcd_2021_2025",
       "evidence_tier": "verified_stationary_baseline",
       "anchor_type": "stationary_volume_gcd"
     },
@@ -781,7 +781,7 @@
       "effective_from": "2021-04-01",
       "published_date": "2021-03-31",
       "lot": 100,
-      "source": "https://iss.moex.com/iss/archives/files/stock_dra_trade_params_archive.json",
+      "source": "dev_volume_gcd_2021_2025",
       "evidence_tier": "verified_stationary_baseline",
       "anchor_type": "stationary_volume_gcd"
     },
@@ -791,7 +791,7 @@
       "effective_from": "2021-04-01",
       "published_date": "2021-03-31",
       "lot": 1,
-      "source": "https://iss.moex.com/iss/archives/files/stock_dra_trade_params_archive.json",
+      "source": "dev_volume_gcd_2021_2025",
       "evidence_tier": "verified_stationary_baseline",
       "anchor_type": "stationary_volume_gcd"
     },
@@ -803,7 +803,7 @@
       "lot": 1,
       "source": "https://iss.moex.com/iss/archives/files/stock_dra_trade_params_archive.json",
       "evidence_tier": "verified_stationary_baseline",
-      "anchor_type": "stationary_volume_gcd"
+      "anchor_type": "moex_dra_2025"
     },
     {
       "secid": "RAGR",
@@ -841,7 +841,7 @@
       "effective_from": "2021-04-01",
       "published_date": "2021-03-31",
       "lot": 1000,
-      "source": "https://iss.moex.com/iss/archives/files/stock_dra_trade_params_archive.json",
+      "source": "dev_volume_gcd_2021_2025",
       "evidence_tier": "verified_stationary_baseline",
       "anchor_type": "stationary_volume_gcd"
     },
@@ -921,7 +921,7 @@
       "effective_from": "2021-04-01",
       "published_date": "2021-03-31",
       "lot": 1,
-      "source": "https://iss.moex.com/iss/archives/files/stock_dra_trade_params_archive.json",
+      "source": "dev_volume_gcd_2021_2025",
       "evidence_tier": "verified_stationary_baseline",
       "anchor_type": "stationary_volume_gcd"
     },
@@ -991,7 +991,7 @@
       "effective_from": "2021-04-01",
       "published_date": "2021-03-31",
       "lot": 1,
-      "source": "https://iss.moex.com/iss/archives/files/stock_dra_trade_params_archive.json",
+      "source": "dev_volume_gcd_2021_2025",
       "evidence_tier": "verified_stationary_baseline",
       "anchor_type": "stationary_volume_gcd"
     },
@@ -1011,7 +1011,7 @@
       "effective_from": "2021-04-01",
       "published_date": "2021-03-31",
       "lot": 1,
-      "source": "https://iss.moex.com/iss/archives/files/stock_dra_trade_params_archive.json",
+      "source": "dev_volume_gcd_2021_2025",
       "evidence_tier": "verified_stationary_baseline",
       "anchor_type": "stationary_volume_gcd"
     },
@@ -1091,7 +1091,7 @@
       "effective_from": "2021-04-01",
       "published_date": "2021-03-31",
       "lot": 1,
-      "source": "https://iss.moex.com/iss/archives/files/stock_dra_trade_params_archive.json",
+      "source": "dev_volume_gcd_2021_2025",
       "evidence_tier": "verified_stationary_baseline",
       "anchor_type": "stationary_volume_gcd"
     },
@@ -1101,7 +1101,7 @@
       "effective_from": "2021-04-01",
       "published_date": "2021-03-31",
       "lot": 10000,
-      "source": "https://iss.moex.com/iss/archives/files/stock_dra_trade_params_archive.json",
+      "source": "dev_volume_gcd_2021_2025",
       "evidence_tier": "verified_stationary_baseline",
       "anchor_type": "stationary_volume_gcd"
     }
