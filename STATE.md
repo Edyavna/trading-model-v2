@@ -1,7 +1,7 @@
 ---
 date: 2026-12-10
 date_kind: created
-updated: 2026-12-19
+updated: 2026-12-20
 ---
 
 # Состояние ML Geek v2
@@ -36,4 +36,4 @@ updated: 2026-12-19
 Прогонов: 12. `N_trials=36`.
 <!-- registry:end -->
 
-[H-027](experiments/hypotheses/H-027.md) preregistered, zero trials. Synthetic tests only.
+[H-027](experiments/hypotheses/H-027.md) preregistered, zero trials. Runner output and opening audit verified on synthetic inputs only.
