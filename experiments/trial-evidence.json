@@ -188,5 +188,14 @@
         "evaluated": true
       }
     }
+  },
+  {
+    "run_id": "h019-20261219-step2b",
+    "results": {
+      "H-019": {
+        "status": "inconclusive",
+        "evaluated": true
+      }
+    }
   }
 ]
