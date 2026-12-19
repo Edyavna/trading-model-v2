@@ -65,3 +65,9 @@ MAX_PRICE_RATIO = 1.25 и valid_open применяет движок без из
 ## Формат будущего запуска
 
 Только после отдельного разрешения — `uv run --locked --extra dev python -m experiments.h031_futoi_mx_stage2 h031-YYYYMMDD-<tag>` с подстановкой валидной даты и метки. Проверка манифеста до расчёта, диагностика в stderr. Новый каталог без перезаписи, JSON в stdout и `artifacts/runs/<run_id>/report.json`. Для реестра results содержит H-031 со статусом и evaluated=true.
+
+## Результаты
+
+`h031-20261220-dev` · **inconclusive** · 854 сессии · SHA-256 `03164c914d7dc2e508c089a57afd93717c71778c367253cec491c3f697e587e4`.
+
+Base / stress +102,34% / +89,32%. MCFTR +65,22%, RUSFAR +62,23%. Все ДИ включают ноль. `uncertified_publication_timing`, торгового допуска нет. [Таблицы, GAZP и ограничения](h031-futoi-mx-stage2-results.md).

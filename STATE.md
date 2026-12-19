@@ -33,11 +33,11 @@ updated: 2026-12-20
 <!-- registry:start -->
 ## Реестр экспериментов
 
-Прогонов: 14. `N_trials=40`.
+Прогонов: 15. `N_trials=41`.
 <!-- registry:end -->
 
 [H-027](docs/research/h027-regime-lqdt-protocol.md#результаты) — `stop`. Base 44,54% против 32,31% у акций и 51,29% у LQDT. Одна попытка.
 
 [H-028–H-030](docs/research/h028-h030-futoi-commodities-protocol.md#результаты) — H-028 diagnostic_pass, H-029 и H-030 diagnostic_fail. В certified_2025 у H-028 оба ДИ включают ноль. Торгового допуска нет.
 
-[H-031](experiments/hypotheses/H-031.md) — предрегистрация Stage 2 для MX и Top-10 с LQDT T+1, 0 попыток.
+[H-031](experiments/hypotheses/H-031.md) — Stage 2 MX, 1 попытка, `inconclusive`. Оба основных ДИ включают ноль.

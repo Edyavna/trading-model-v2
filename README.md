@@ -76,4 +76,4 @@ CI проверяет SHA вершины PR относительно базов�
 
 [H-028–H-030](docs/research/h028-h030-futoi-commodities-protocol.md) — Stage 1 diagnostics only. The [CLI](experiments/h028_h030_futoi_commodities.py) accepts fc-YYYYMMDD-tag and writes JSON to stdout and a new run directory.
 
-[H-031](docs/research/h031-futoi-mx-stage2-protocol.md) — Stage 2 FUTOI MX, предрегистрация, 0 попыток.
+[H-031](docs/research/h031-futoi-mx-stage2-protocol.md) — Stage 2 MX, 1 попытка, `inconclusive`. Оба основных ДИ включают ноль.
