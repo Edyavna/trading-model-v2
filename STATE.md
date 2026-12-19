@@ -33,7 +33,7 @@ updated: 2026-12-20
 <!-- registry:start -->
 ## Реестр экспериментов
 
-Прогонов: 12. `N_trials=36`.
+Прогонов: 13. `N_trials=37`.
 <!-- registry:end -->
 
-[H-027](experiments/hypotheses/H-027.md) preregistered, zero trials. Runner output and opening audit verified on synthetic inputs only.
+[H-027](docs/research/h027-regime-lqdt-protocol.md#результаты) — `stop`. Base 44,54% против 32,31% у акций и 51,29% у LQDT. Одна попытка.
