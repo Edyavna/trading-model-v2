@@ -75,3 +75,5 @@ CI проверяет SHA вершины PR относительно базов�
 [H-027](docs/research/h027-regime-lqdt-protocol.md#результаты) Dev completed once, status `stop`. The [module](experiments/h027_regime_lqdt.py) accepts a positional run ID (h027- prefix). The CLI writes JSON to stdout and `artifacts/runs/<run_id>/report.json`, with diagnostics on stderr. Existing run directories are rejected. The registry reads the original single-hypothesis report in place and checks it against trial evidence.
 
 [H-028–H-030](docs/research/h028-h030-futoi-commodities-protocol.md) — Stage 1 diagnostics only. The [CLI](experiments/h028_h030_futoi_commodities.py) accepts fc-YYYYMMDD-tag and writes JSON to stdout and a new run directory.
+
+[H-031](docs/research/h031-futoi-mx-stage2-protocol.md) — Stage 2 FUTOI MX, предрегистрация, 0 попыток.
