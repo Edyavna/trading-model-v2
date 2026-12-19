@@ -71,3 +71,5 @@ CI проверяет SHA вершины PR относительно базов�
 В Dev исполнение акций требует [датированного лота](docs/research/dev-equity-lots.md). Блокировки видны в счётчиках сценария. Проверка покрытия — `python scripts/collectors/check_dev_equity_lots.py --offline`. [Сверка с MOEX](docs/research/dev-equity-lot-coverage.md).
 
 Лоты акций Dev хранятся в schema v2 с уровнями `direct_publication` и `verified_stationary_baseline`. Проверка выполняется через `scripts/collectors/check_dev_equity_lots.py --offline` и `--verify-dra --year 2025`; отчёт движка содержит `lot_tier1_fills` и `lot_tier2_fills`.
+
+H-027 preregistration only. The [module](experiments/h027_regime_lqdt.py) accepts a positional run ID (h027- prefix). Dev execution is deferred.
