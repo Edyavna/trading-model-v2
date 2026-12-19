@@ -244,5 +244,14 @@
         "evaluated": true
       }
     }
+  },
+  {
+    "run_id": "h031-20261220-dev",
+    "results": {
+      "H-031": {
+        "status": "inconclusive",
+        "evaluated": true
+      }
+    }
   }
 ]
