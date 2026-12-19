@@ -227,5 +227,22 @@
         "evaluated": true
       }
     }
+  },
+  {
+    "run_id": "fc-20261220-batch1",
+    "results": {
+      "H-028": {
+        "status": "diagnostic_pass",
+        "evaluated": true
+      },
+      "H-029": {
+        "status": "diagnostic_fail",
+        "evaluated": true
+      },
+      "H-030": {
+        "status": "diagnostic_fail",
+        "evaluated": true
+      }
+    }
   }
 ]
