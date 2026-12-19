@@ -21,7 +21,7 @@ def audit():
 def event(code="ABC", day="2021-04-01", lot=10, known="2021-03-01", number=24501):
     return LotChange(code, "TQBR", date.fromisoformat(day),
                      datetime.fromisoformat(known).replace(tzinfo=MOSCOW),
-                     lot, f"https://www.moex.com/n{number}")
+                     lot, f"https://www.moex.com/n{number}", "direct_publication")
 
 
 @pytest.mark.parametrize("ticker,day,lot,source", [
@@ -36,19 +36,19 @@ def event(code="ABC", day="2021-04-01", lot=10, known="2021-03-01", number=24501
     ("OZON", "2025-11-11", 1, 95178),
 ])
 def test_new_source(ticker, day, lot, source):
-    first = next(e for e in read_lots() if e.secid == ticker)
+    first = sorted((e for e in read_lots() if e.secid == ticker), key=lambda e: e.effective)[-1] if ticker == "OZON" else next(e for e in read_lots() if e.secid == ticker)
     assert (first.effective.isoformat(), first.lot, first.source) == (day, lot, f"https://www.moex.com/n{source}")
     assert first.known.date() <= first.effective
 
 
 def test_catalog_boundaries():
     rows = json.loads(LOT_PATH.read_text())["events"]
-    assert not {r["secid"] for r in rows} & set("ASTR EUTR POSI SVCB UGLD WUSH YDEX IVAT OZPH GAZP".split())
+    assert {r["secid"] for r in rows} >= set("ASTR EUTR POSI SVCB UGLD WUSH YDEX IVAT OZPH GAZP".split())
     assert all(r["effective_from"] <= "2025-12-30" for r in rows)
     assert "lot_before" not in next(r for r in rows if r["secid"] == "OZON")
     assert next(r for r in rows if r["secid"] == "IRKT")["lot_before"] == 100
     for code, lots in {"GLTR": [10, 1], "SBERP": [10, 1], "VTBR": [1], "GMKN": [10], "FESH": [10]}.items():
-        assert [e.lot for e in read_lots() if e.secid == code] == lots
+        assert [e.lot for e in read_lots() if e.secid == code and e.evidence_tier == "direct_publication"] == lots
 
 
 def test_rank_specific_pit(audit):
@@ -62,7 +62,7 @@ def test_rank_specific_pit(audit):
         assert audit.covered(first, events) == expected
         print(rank, first, sorted(expected))
     assert not audit.covered(first, [event(day="2021-03-01"), *events])
-    assert not audit.covered({"OZON": date(2021, 4, 1)}, read_lots())
+    assert "OZON" in audit.covered({"OZON": date(2021, 4, 1)}, read_lots())
 
 
 def test_minute_windows_permutation(audit):
@@ -166,7 +166,7 @@ def test_dra_modes_count_and_isin(audit):
 
 @pytest.mark.parametrize("ticker", ["VTBR", "GAZP", "GMKN", "OZON"])
 def test_missing_initial_evidence(audit, ticker):
-    assert not audit.covered({ticker: date(2021, 4, 1)}, read_lots())
+    assert ticker in audit.covered({ticker: date(2021, 4, 1)}, read_lots())
 
 
 @pytest.mark.parametrize("change", ["issue", "lot"])
@@ -223,3 +223,11 @@ def test_html_row_without_isin(audit):
     with pytest.raises(ValueError, match="missing table"):
         audit.table(body, "ABC", 100, 10)
     assert audit.table(body, "XYZ", 100, 10) == "RU0000000002"
+
+
+def test_dra_anchor_presence_guard(audit):
+    baseline = event("ABC", lot=10)
+    baseline = LotChange("ABC", "TQBR", date(2021, 4, 1), datetime(2021, 3, 1, tzinfo=MOSCOW), 10, "https://iss.moex.com/iss/archives/files/stock_dra_trade_params_archive.json", "verified_stationary_baseline", "moex_dra_2025")
+    audit.validate_dra_anchors({("ABC", date(2025, 1, 3)): ("RU0000000001", 10)}, {"ABC": [baseline]})
+    with pytest.raises(ValueError, match="missing matching"):
+        audit.validate_dra_anchors({}, {"ABC": [baseline]})

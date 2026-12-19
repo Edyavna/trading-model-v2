@@ -225,17 +225,27 @@ LOT_PATH = Path(__file__).resolve().parents[2] / "configs" / "dev_equity_lots.js
 
 def read_lots(path=None):
     payload = json.loads((path or LOT_PATH).read_text(encoding="utf-8"))
-    if payload.get("schema_version") != 1 or not isinstance(payload.get("events"), list):
+    if payload.get("schema_version") != 2 or not isinstance(payload.get("events"), list):
         raise ValueError("Invalid equity lot catalog")
     events = []
     before = {}
-    required = {"secid", "board", "effective_from", "source", "lot"}
+    required = {"secid", "board", "effective_from", "source", "lot", "evidence_tier"}
+    tiers = {"direct_publication", "verified_stationary_baseline"}
+    anchors = {"moex_lot_before", "moex_dra_2025", "stationary_volume_gcd"}
     for row in payload["events"]:
         fields = set(row)
-        if (not required <= fields or fields - required - {"lot_before", "published_at", "published_date"}
+        if (not required <= fields or fields - required - {"lot_before", "published_at", "published_date", "anchor_type"}
                 or len(fields & {"published_at", "published_date"}) != 1
                 or not re.fullmatch(r"[A-Z0-9_]+", row["secid"] or "")
-                or not re.fullmatch(r"https://www[.]moex[.]com/n[0-9]+", row["source"] or "")):
+                or not re.fullmatch(r"(?:https://www[.]moex[.]com/n[0-9]+|https://iss[.]moex[.]com/iss/archives/files/stock_dra_trade_params_archive[.]json|dev_volume_gcd_2021_2025)", row["source"] or "")
+                or row["evidence_tier"] not in tiers
+                or row["evidence_tier"] == "direct_publication" and "anchor_type" in fields
+                or row["evidence_tier"] == "verified_stationary_baseline" and row.get("anchor_type") not in anchors
+                or row["evidence_tier"] == "direct_publication" and not re.fullmatch(r"https://www[.]moex[.]com/n[0-9]+", row["source"])
+                or row.get("anchor_type") == "moex_lot_before" and not re.fullmatch(r"https://www[.]moex[.]com/n[0-9]+", row["source"])
+                or row.get("anchor_type") == "moex_dra_2025" and row["source"] != "https://iss.moex.com/iss/archives/files/stock_dra_trade_params_archive.json"
+                or row.get("anchor_type") == "stationary_volume_gcd" and row["source"] != "dev_volume_gcd_2021_2025"):
+
             raise ValueError("Invalid equity lot evidence")
         if "published_date" in row and not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", row["published_date"] or ""):
             raise ValueError("Invalid lot publication date")
@@ -244,17 +254,23 @@ def read_lots(path=None):
         if known is None or type(prior) is not int or prior <= 0:
             raise ValueError("Invalid publication or previous lot")
         event = LotChange(row["secid"], row["board"], date.fromisoformat(row["effective_from"]),
-                          known, row["lot"], row["source"])
+                          known, row["lot"], row["source"], row["evidence_tier"], row.get("anchor_type"))
         events.append(event)
         before[event] = row.get("lot_before")
     # Each event ends the previous interval, even if its publication is late.
     events.sort(key=lambda e: (e.effective, e.secid))
     previous = {}
+    seen = set()
     for event in events:
         prior = previous.get(event.secid)
+        if event.evidence_tier == "verified_stationary_baseline" and event.secid in seen:
+            raise ValueError(f"{event.secid}: stationary baseline must be first")
         if prior and (prior.effective == event.effective or before[event] not in (None, prior.lot)):
             raise ValueError(f"{event.secid}: duplicate or inconsistent lot history")
+        if prior and prior.evidence_tier == "verified_stationary_baseline" and before[event] is not None and before[event] != prior.lot:
+            raise ValueError(f"{event.secid}: baseline lot mismatch")
         previous[event.secid] = event
+        seen.add(event.secid)
     return tuple(events)
 
 

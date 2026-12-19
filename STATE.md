@@ -1,7 +1,7 @@
 ---
 date: 2026-12-10
 date_kind: created
-updated: 2026-12-18
+updated: 2026-12-19
 ---
 
 # Состояние ML Geek v2
@@ -14,8 +14,8 @@ updated: 2026-12-18
 
 - Дневные акции Dev 2021–2025 приняты с ограничениями. RUSFAR до сессии доступен в 99,60% случаев. [Приёмка](docs/research/h005-coverage-followup.md).
 - FORTS заморожен. На 12 декабря 0/397 полных исторических спецификаций. IMOEXF сверён на 544 датах, карточки ISS на 216 кодах. Нужны датированные ГО, шаг и его стоимость. [Сверка](docs/research/h005-coverage-followup.md#повторная-сверка-forts).
-- Шаг 1.2 открыт. Выборочная сверка минут с T-Invest закрыта. Стартовые лоты остаются открытыми: 18/82 Top-40 и 22/98 Top-50. [Покрытие](docs/research/step12-acceptance-followup.md).
-- В Dev исправлен масштаб T, исключено перекрытие с TCSG. Переход TCSG → T подтверждён. [Стартовые лоты](docs/research/dev-equity-lot-coverage.md) подтверждены для 18/82 и 22/98 кодов Top-40 и Top-50. Сплиты и 289 выплат подключены. [Аудит](docs/research/dev-corporate-actions-audit.md).
+- Шаг 1.2 акционная часть Dev закрыта: 82/82 Top-40 и 98/98 Top-50, schema v2 с четырьмя типами доказательств. Выборочная сверка минут с T-Invest закрыта. [Покрытие](docs/research/step12-acceptance-followup.md).
+- В Dev исправлен масштаб T, исключено перекрытие с TCSG. Переход TCSG → T подтверждён. [Стартовые лоты](docs/research/dev-equity-lot-coverage.md) подтверждены для 82/82 и 98/98 кодов Top-40 и Top-50. Сплиты и 289 выплат подключены. [Аудит](docs/research/dev-corporate-actions-audit.md).
 
 ## Исследования и исполнение
 
@@ -34,3 +34,5 @@ updated: 2026-12-18
 
 Прогонов: 10. `N_trials=31`.
 <!-- registry:end -->
+
+- Шаг 1.2 E реализуется в `feat/step12e-lot-tiers-and-coverage`. Акционная часть Dev покрыта 82/82 Top-40 и 98/98 Top-50 по schema v2. Tier 2 ограничен стартовыми baseline, внутрипериодные изменения остаются Tier 1. N_trials=31 не изменён.

@@ -1,7 +1,7 @@
 ---
 date: 2026-12-10
 date_kind: created
-updated: 2026-12-18
+updated: 2026-12-19
 ---
 
 # ML Geek v2
@@ -69,3 +69,5 @@ CI проверяет SHA вершины PR относительно базов�
 После инженерного аудита выполните `python scripts/verify_all.py`, затем `python scripts/sync_registry.py` и `git diff --exit-code` после индексации ожидаемых правок. Для проверки синхронности задайте `--diff-base <ref>` у verify_all. Чистый клон проверяется по trial-evidence.json. Для локальных прогонов нужен CSV от sync_registry. Исторические пути артефактов относятся к конкретным запускам, повтор создаёт другой ID.
 
 В Dev исполнение акций требует [датированного лота](docs/research/dev-equity-lots.md). Блокировки видны в счётчиках сценария. Проверка покрытия — `python scripts/collectors/check_dev_equity_lots.py --offline`. [Сверка с MOEX](docs/research/dev-equity-lot-coverage.md).
+
+Лоты акций Dev хранятся в schema v2 с уровнями `direct_publication` и `verified_stationary_baseline`. Проверка выполняется через `scripts/collectors/check_dev_equity_lots.py --offline` и `--verify-dra --year 2025`; отчёт движка содержит `lot_tier1_fills` и `lot_tier2_fills`.
