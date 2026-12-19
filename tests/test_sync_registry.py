@@ -19,3 +19,43 @@ def test_leaderboard_updated_from_timestamp_and_prefixed_run(tmp_path):
         updated = (folder / "LEADERBOARD.md").read_text(encoding="utf-8").splitlines()[3]
         print(run_id, updated)
         assert updated == f"updated: {expected}"
+
+
+def test_single_report(tmp_path):
+    import pytest
+
+    from scripts.sync_registry import snapshot
+
+    folder = tmp_path / "artifacts" / "runs" / "h027-20261220-dev"
+    folder.mkdir(parents=True)
+    file = folder / "report.json"
+    good = {"run_id": folder.name, "status": "stop"}
+    file.write_text(json.dumps(good))
+    rows, n, count = snapshot(tmp_path)
+    assert (n, count) == (1, 1)
+    assert rows == [dict(run_id=folder.name, hypothesis="H-027", status="stop", n_trials=1)]
+    for bad in (
+        {"run_id": folder.name},
+        {**good, "results": {}},
+        {**good, "status": ""},
+        {**good, "run_id": "h27-test"},
+        {**good, "status": None},
+        {**good, "evaluated": False},
+    ):
+        file.write_text(json.dumps(bad))
+        with pytest.raises(ValueError):
+            snapshot(tmp_path)
+    file.write_text(json.dumps(good))
+    (tmp_path / "experiments").mkdir()
+    evidence = tmp_path / "experiments" / "trial-evidence.json"
+    for status in ("stop", "inconclusive"):
+        evidence.write_text(
+            json.dumps(
+                [dict(run_id=folder.name, results={"H-027": dict(status=status, evaluated=True)})]
+            )
+        )
+        if status == "stop":
+            assert snapshot(tmp_path) == (rows, n, count)
+        else:
+            with pytest.raises(ValueError, match="Trial evidence differs"):
+                snapshot(tmp_path)

@@ -72,4 +72,6 @@ CI проверяет SHA вершины PR относительно базов�
 
 Лоты акций Dev хранятся в schema v2 с уровнями `direct_publication` и `verified_stationary_baseline`. Проверка выполняется через `scripts/collectors/check_dev_equity_lots.py --offline` и `--verify-dra --year 2025`; отчёт движка содержит `lot_tier1_fills` и `lot_tier2_fills`.
 
-[H-027](docs/research/h027-regime-lqdt-protocol.md#результаты) Dev completed once, status `stop`. The [module](experiments/h027_regime_lqdt.py) accepts a positional run ID (h027- prefix). The CLI writes JSON to stdout and `artifacts/runs/<run_id>/report.json`, with diagnostics on stderr. Existing run directories are rejected. The local registry scanner requires a results key absent from this report. Temporarily rename it to report.raw.json during registry checks, then restore it.
+[H-027](docs/research/h027-regime-lqdt-protocol.md#результаты) Dev completed once, status `stop`. The [module](experiments/h027_regime_lqdt.py) accepts a positional run ID (h027- prefix). The CLI writes JSON to stdout and `artifacts/runs/<run_id>/report.json`, with diagnostics on stderr. Existing run directories are rejected. The registry reads the original single-hypothesis report in place and checks it against trial evidence.
+
+[H-028–H-030](docs/research/h028-h030-futoi-commodities-protocol.md) — Stage 1 diagnostics only. The [CLI](experiments/h028_h030_futoi_commodities.py) accepts fc-YYYYMMDD-tag and writes JSON to stdout and a new run directory.
