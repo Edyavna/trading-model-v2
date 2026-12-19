@@ -33,6 +33,15 @@ PROCESSED = Path("data/processed")
 
 
 @dataclass(frozen=True)
+class OpeningPlan:
+    signal_ts: datetime
+    day: date
+    ranking: tuple[str, ...]
+    prior: dict[str, tuple[float, float]]
+    quotes: tuple[Bar, ...]
+
+
+@dataclass(frozen=True)
 class Dataset:
     bars: tuple[Bar, ...]
     universes: tuple[Universe, ...] = ()
@@ -52,10 +61,20 @@ class Dataset:
     equity_lot_required: tuple[str, ...] = ()
     lot_changes: tuple[LotChange, ...] = ()
 
+    openings: tuple[OpeningPlan, ...] = ()
+    ticker_transfer: tuple[str, str, date, datetime] | None = None
+    opening_audit: tuple = ()
+
     def slice_until(self, cutoff):
         local_day = cutoff.astimezone(MOSCOW).date()
         return replace(
-            self, bars=tuple(bar for bar in self.bars if bar.end <= cutoff),
+            self, openings=tuple(replace(p, quotes=tuple(q for q in p.quotes if q.start <= cutoff))
+                                 for p in self.openings if p.day <= local_day),
+            opening_audit=tuple(row for row in self.opening_audit
+                                if datetime.fromisoformat(row["observed_at"]) <= cutoff),
+            ticker_transfer=(self.ticker_transfer if self.ticker_transfer and
+                             self.ticker_transfer[3] is not None and self.ticker_transfer[3] <= cutoff else None),
+            bars=tuple(bar for bar in self.bars if bar.end <= cutoff),
             universes=tuple(item for item in self.universes if item.known <= cutoff),
             rates=tuple(item for item in self.rates if item[0] < cutoff.astimezone(MOSCOW).date()),
             dividends=tuple(item for item in self.dividends
@@ -285,53 +304,17 @@ def dev_lots(end, tickers, splits):
     return events
 
 
-def load_dev(start, end, tickers, *, minutes=1, rank=40, business_days=()):
-    """Load development bars only. Larger bars keep incomplete buckets out."""
-    if not DEV_START <= start <= end <= DEV_END or minutes not in (1, 5, 15, 60):
-        raise ValueError("Invalid development range or interval")
-    tickers = tuple(sorted(set(tickers)))
-    if not tickers or any(not re.fullmatch(r"[A-Z0-9_]+", ticker) for ticker in tickers):
-        raise ValueError("Invalid ticker selection")
-    paths = [PROCESSED / "bars_1m" / str(year) / f"{ticker}.parquet"
-             for year in range(start.year, end.year + 1) for ticker in tickers]
-    scans = [_safe_parquet(path) for path in paths if path.is_file()]
-    if not scans:
-        raise ValueError("No matching development bars")
-    minutes_source = pl.concat(scans).filter(pl.col("session_date").is_between(start, end))
+def _dev_universes(tickers, rank, end):
     event = ticker_switch()
     old, new = event["old"], event["new"]
     switch = date.fromisoformat(event["effective_date"])
     published = _published_at(event)
-    code, session = pl.col("secid"), pl.col("session_date")
-    minutes_source = minutes_source.filter(
-        ((code != new) | (session >= switch)) & ((code != old) | (session < switch)))
-    source = normalize_minutes(minutes_source).filter(pl.col("session_phase") == "main").select("secid", "ts_utc", "open", "high", "low", "close", "volume_shares",
-             "value_rub", "is_synthesized")
-    if minutes > 1:
-        source = (source.sort("secid", "ts_utc")
-            .with_columns(pl.col("ts_utc").dt.truncate(f"{minutes}m"))
-            .group_by("secid", "ts_utc")
-            .agg(pl.col("open").first(), pl.col("high").max(), pl.col("low").min(),
-                 pl.col("close").last(), pl.col("volume_shares").sum(), pl.col("value_rub").sum(),
-                 pl.col("is_synthesized").any(), pl.len().alias("sample_count"))
-            .filter(pl.col("sample_count") == minutes).drop("sample_count"))
-    span = timedelta(minutes=minutes)
-    bars = tuple(Bar(ticker, ts, ts + span, *values)
-                 for ticker, ts, *values in source.sort("ts_utc", "secid").collect().iter_rows())
     universe = _safe_parquet(PROCESSED / "universe_pit_top50.parquet").collect()
     groups = defaultdict(list)
     sector_history = defaultdict(list)
     memberships = _safe_parquet(PROCESSED / "sector_membership.parquet").collect()
     for row in memberships.sort("tradedate", "indexid").iter_rows(named=True):
         sector_history[row["secid"]].append((str(row["tradedate"]), row["indexid"]))
-    daily = (_safe_parquet(PROCESSED / "stocks_daily.parquet")
-             .filter(pl.col("secid").is_in(tickers)).select("secid", "tradedate", "value")
-             .sort("secid", "tradedate")
-             .with_columns(pl.col("value").shift(1).rolling_mean(60, min_samples=20)
-                           .over("secid").alias("adv")).drop_nulls("adv"))
-    adv = tuple((ticker, date.fromisoformat(str(day)), value)
-                for ticker, day, value in daily.select("secid", "tradedate", "adv").collect().iter_rows()
-                if value > 0)
     for row in universe.filter(pl.col("liquidity_rank") <= rank).iter_rows(named=True):
         groups[str(row["effective_date"]), str(row["asof"])].append(row["secid"])
     snapshots = []
@@ -367,6 +350,50 @@ def load_dev(start, end, tickers, *, minutes=1, rank=40, business_days=()):
                 sectors = tuple((ticker, next((sector for ts, sector in reversed(sector_history[ticker])
                                                if ts <= asof), "unknown")) for ticker in selected)
                 snapshots.append(Universe(current, available, selected, sectors))
+    return tuple(snapshots)
+
+
+def load_dev(start, end, tickers, *, minutes=1, rank=40, business_days=()):
+    """Load development bars only. Larger bars keep incomplete buckets out."""
+    if not DEV_START <= start <= end <= DEV_END or minutes not in (1, 5, 15, 60):
+        raise ValueError("Invalid development range or interval")
+    tickers = tuple(sorted(set(tickers)))
+    if not tickers or any(not re.fullmatch(r"[A-Z0-9_]+", ticker) for ticker in tickers):
+        raise ValueError("Invalid ticker selection")
+    paths = [PROCESSED / "bars_1m" / str(year) / f"{ticker}.parquet"
+             for year in range(start.year, end.year + 1) for ticker in tickers]
+    scans = [_safe_parquet(path) for path in paths if path.is_file()]
+    if not scans:
+        raise ValueError("No matching development bars")
+    minutes_source = pl.concat(scans).filter(pl.col("session_date").is_between(start, end))
+    event = ticker_switch()
+    old, new = event["old"], event["new"]
+    switch = date.fromisoformat(event["effective_date"])
+    code, session = pl.col("secid"), pl.col("session_date")
+    minutes_source = minutes_source.filter(
+        ((code != new) | (session >= switch)) & ((code != old) | (session < switch)))
+    source = normalize_minutes(minutes_source).filter(pl.col("session_phase") == "main").select("secid", "ts_utc", "open", "high", "low", "close", "volume_shares",
+             "value_rub", "is_synthesized")
+    if minutes > 1:
+        source = (source.sort("secid", "ts_utc")
+            .with_columns(pl.col("ts_utc").dt.truncate(f"{minutes}m"))
+            .group_by("secid", "ts_utc")
+            .agg(pl.col("open").first(), pl.col("high").max(), pl.col("low").min(),
+                 pl.col("close").last(), pl.col("volume_shares").sum(), pl.col("value_rub").sum(),
+                 pl.col("is_synthesized").any(), pl.len().alias("sample_count"))
+            .filter(pl.col("sample_count") == minutes).drop("sample_count"))
+    span = timedelta(minutes=minutes)
+    bars = tuple(Bar(ticker, ts, ts + span, *values)
+                 for ticker, ts, *values in source.sort("ts_utc", "secid").collect().iter_rows())
+    daily = (_safe_parquet(PROCESSED / "stocks_daily.parquet")
+             .filter(pl.col("secid").is_in(tickers)).select("secid", "tradedate", "value")
+             .sort("secid", "tradedate")
+             .with_columns(pl.col("value").shift(1).rolling_mean(60, min_samples=20)
+                           .over("secid").alias("adv")).drop_nulls("adv"))
+    adv = tuple((ticker, date.fromisoformat(str(day)), value)
+                for ticker, day, value in daily.select("secid", "tradedate", "adv").collect().iter_rows()
+                if value > 0)
+    snapshots = _dev_universes(tickers, rank, end)
     risk_free = _safe_parquet(PROCESSED / "risk_free_daily.parquet").select(
         "tradedate", "close").collect()
     rates = tuple((date.fromisoformat(str(day)), value / 100)
@@ -376,6 +403,140 @@ def load_dev(start, end, tickers, *, minutes=1, rank=40, business_days=()):
     return Dataset(bars, tuple(snapshots), rates, dividends, adv=adv, _ordered_bars=True, splits=splits,
                    equity_lot_required=tickers, lot_changes=dev_lots(end, tickers, splits),
                    cash_fund_quotes=_load_cash_fund(start, end), business_days=tuple(business_days))
+
+
+def opening_schedule(calendar, first):
+    i = calendar.index(first)
+    if i < 61 or calendar != sorted(set(calendar)):
+        raise ValueError("Invalid calendar or insufficient warmup")
+    return calendar[i::10]
+
+
+def _opening_quotes(days, codes, switch, archive):
+    from .opening import opening_quotes
+
+    rules = json.loads(Path("configs/dev_minute_units.json").read_text(encoding="utf-8-sig"))
+    factors = {}
+    ratios = {row["secid"]: row["new_per_old"] for row in split_evidence()}
+    for t, (start, end) in rules["split_price_units"].items():
+        factors.update({(t, d): ratios[t] for d in days if start <= str(d) <= end})
+    for t, rule in rules["archive_price_units"].items():
+        factors.update({(t, d): rule["multiply"] for d in days if rule["start"] <= str(d) <= rule["end"]})
+    quotes = defaultdict(list)
+    for year in sorted({d.year for d in days}):
+        paths = [PROCESSED / "bars_1m" / str(year) / f"{t}.parquet" for t in sorted(codes)]
+        frames = [_safe_parquet(p) for p in paths if p.is_file()]
+        code, day = pl.col("secid"), pl.col("session_date")
+        source = (pl.concat(frames).filter(day.is_in(days), ((code != "T") | (day >= switch)),
+                                       ((code != "TCSG") | (day < switch)))
+                 )
+        rows = (source.select("secid", "ts_utc", "session_date", "open", "volume_shares",
+                        "session_phase", "is_synthesized").collect())
+        if rows.select("secid", "ts_utc").is_duplicated().any():
+            raise ValueError("Duplicate opening inputs")
+        # Separate retrospective measurements, never passed to execution.
+        from .opening import first_opening_minutes
+        archive_rows = normalize_minutes(source).with_columns(pl.col("session_date").alias("day")).collect()
+        for row in first_opening_minutes(archive_rows).iter_rows(named=True):
+            archive[row["day"], row["secid"]] = (row["open"], row["close"], row["value_rub"]/row["volume_shares"])
+        for quote in opening_quotes(rows, factors):
+            quotes[quote.start.astimezone(MOSCOW).date()].append(quote)
+    return quotes
+
+
+def opening_business_days():
+    """Russian five-day production calendar over the frozen window, incl. working Saturdays."""
+    holidays = {
+        2022: {1104},
+        2023: {223, 224, 308, 501, 508, 509, 612, 1106},
+        2024: {223, 308, 429, 430, 501, 509, 510, 612, 1104, 1230, 1231},
+        2025: {501, 502, 508, 509, 612, 613, 1103, 1104, 1231},
+    }
+    working = {date(2024, 4, 27), date(2024, 11, 2), date(2024, 12, 28), date(2025, 11, 1)}
+    day = date(2022, 8, 26)
+    while day <= date(2025, 12, 30):
+        key = day.month*100 + day.day
+        if day in working or (day.weekday() < 5 and key > 108 and key not in holidays[day.year]):
+            yield day
+        day += timedelta(days=1)
+
+
+def load_opening_dev(rank_signal):
+    """Build closing marks and scheduled first prints without minute Bar history."""
+    def rows(name, columns):
+        frame = _safe_parquet(PROCESSED / (name + ".parquet")).select(*columns).collect()
+        if frame.select("secid", "tradedate").is_duplicated().any():
+            raise ValueError(f"Duplicate daily key: {name}")
+        return frame.iter_rows()
+
+    start, end = date(2022, 8, 26), date(2025, 12, 30)
+    benchmark = {date.fromisoformat(d): (o, c) for t, d, o, c in
+                 rows("indices_daily", ["secid", "tradedate", "open", "close"])
+                 if t == "MCFTR" and d <= str(end)}
+    calendar = sorted(benchmark)
+    days = opening_schedule(calendar, start)
+    sessions = calendar[calendar.index(start):]
+    if len(sessions) != 854 or sessions[-1] != end:
+        raise ValueError("Unexpected MCFTR coverage")
+    switch = ticker_switch()
+    boundary = date.fromisoformat(switch["effective_date"])
+    known = _published_at(switch)
+    if known is None or known.date() > boundary or switch["source"] != "https://www.moex.com/n74886":
+        raise ValueError("Unverified ticker publication")
+    codes = {e.secid for e in read_lots()}
+    universes = _dev_universes(codes, 40, end)
+    index = MarketIndex(Dataset((), universes))
+    signals = {d: datetime.combine(calendar[calendar.index(d)-1], datetime.max.time(), MOSCOW) for d in days}
+    members = {d: index.universe_at(ts).tickers for d, ts in signals.items()}
+    if any(len(group) != 40 for group in members.values()):
+        raise ValueError("Incomplete PIT universe")
+    codes = tuple(sorted(set().union(*members.values())))
+    rates = tuple((date.fromisoformat(d), c/100) for t, d, c in
+                  rows("risk_free_daily", ["secid", "tradedate", "close"]) if t == "RUSFAR" and c)
+    business = tuple(opening_business_days())
+    adjusted = {(t, date.fromisoformat(d)): c for t, d, c in
+                rows("stocks_daily_adjusted", ["secid", "tradedate", "close"]) if t in codes and c and c > 0}
+    daily = defaultdict(dict)
+    for t, d, c, value in rows("stocks_daily", ["secid", "tradedate", "close", "value"]):
+        day = date.fromisoformat(d)
+        if t in codes and c and c > 0 and not (t == "T" and day < boundary or t == "TCSG" and day >= boundary):
+            daily[day][t] = (c, value or 0.)
+    archive = {}
+    quotes = _opening_quotes(days, codes, boundary, archive)
+    dividends = load_dev_dividends(PROCESSED, start, end, codes)
+    splits = _load_dev_splits(end, codes)
+    audit = []
+    from .opening import audit_first_print
+    bars, plans, prior = [], [], {}
+    for d in calendar:
+        if d in signals:
+            ranking = rank_signal(adjusted, calendar, calendar.index(d), members[d])
+            for q in quotes[d]:
+                if q.secid not in prior:
+                    continue
+                close = prior[q.secid][0]
+                for split in splits:
+                    if split.secid == q.secid and split.effective == d:
+                        close *= split.old_shares / split.new_shares
+                div = sum(e.amount for e in dividends if e.ex_date == d and e.secid == q.secid)
+                price, last, vwap = archive[d, q.secid]
+                ok = price == q.open and audit_first_print(price, last, vwap, close, div)
+                if div or not ok:
+                    audit.append(dict(day=str(d), secid=q.secid, ex_div_amount=div, valid=ok,
+                                      observed_at=q.end.isoformat()))
+            plans.append(OpeningPlan(signals[d], d, ranking, prior.copy(), tuple(quotes[d])))
+        if d >= start:
+            if not daily[d]:
+                raise ValueError(f"Missing valuation session {d}")
+            ts = datetime.combine(d, datetime.max.time(), MOSCOW)
+            bars.extend(Bar(t, ts-timedelta(minutes=1), ts, c, c, c, c, 0, 0., True)
+                        for t, (c, _) in sorted(daily[d].items()))
+        prior.update(daily[d])
+    dataset = Dataset(tuple(bars), universes, rates, dividends, opening_audit=tuple(audit),
+                      splits=splits, business_days=business, equity_lot_required=codes,
+                      lot_changes=dev_lots(end, codes, splits), openings=tuple(plans),
+                      ticker_transfer=("TCSG", "T", boundary, known), _ordered_bars=True)
+    return dataset, {d: benchmark[d] for d in sessions}
 
 
 FORTS_FROZEN = "FORTS track frozen pending a verified dated historical source"

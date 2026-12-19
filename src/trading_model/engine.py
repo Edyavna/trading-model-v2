@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from datetime import datetime, time
 from itertools import groupby
-from math import floor
+from math import ceil, floor
 from numbers import Integral
 from statistics import median
 
@@ -12,6 +12,7 @@ from .accounting import AccountingConfig, PortfolioLedger
 from .allocator import AllocationConfig, PortfolioAllocator, known_sector
 from .data_view import MarketIndex, PointInTimeMarketView
 from .execution import ExecutionConfig, ExecutionModel
+from .opening import valid_open
 from .types import MOSCOW, OrderIntent, Signal
 
 
@@ -60,6 +61,7 @@ class BacktestResult:
     accounting: dict = field(default_factory=dict)
     terminal_positions: dict = field(default_factory=dict)
     trade_splits: tuple = ()
+    skips: list = field(default_factory=list)
 
 
 @dataclass(slots=True)
@@ -97,7 +99,15 @@ class BacktestEngine:
                     raise ValueError(f"Invalid long-only spot target for {ticker}: {target}")
         return self._run(None, dataset, rebalances)
 
-    def _run(self, strategy, dataset, rebalances):
+    def run_openings(self, dataset, *, candidate=False):
+        """Long-only spot. One valuation batch per day, first prints separate from marks."""
+        if (not dataset.openings or not dataset.equity_lot_required
+                or any(i.futures or i.multiplier != 1 for i in self.instruments.values())
+                or self.execution.profile or self.execution.adv or self.execution.observed_spread):
+            raise ValueError("Expected dated spot lots and fixed opening spread")
+        return self._run(None, dataset, {}, opening_candidate=candidate)
+
+    def _run(self, strategy, dataset, rebalances, *, opening_candidate=None):
         ledger = PortfolioLedger(self.config.accounting, self.instruments, business_days=dataset.business_days)
         timeline = dataset.bars if dataset._ordered_bars else sorted(
             dataset.bars, key=lambda bar: (bar.end, bar.secid))
@@ -134,7 +144,8 @@ class BacktestEngine:
 
         def start_day(day, *, market_session):
             actions(day)
-            risk_free = index.risk_free_before(day)
+            rate_day = book.equity[-1].ts.astimezone(MOSCOW).date() if opening_candidate is not None and book.equity else day
+            risk_free = index.risk_free_before(rate_day)
             book.counters["missing_rusfar_sessions"] += int(risk_free is None)
             ledger.start_day(day, risk_free or 0., dividends[day], market_session=market_session)
 
@@ -176,11 +187,44 @@ class BacktestEngine:
                 book.refresh_margin(quote.ts)
                 snapshot(quote.ts)
 
+        opening_mode = opening_candidate is not None
+        plans = {p.day: p for p in dataset.openings} if opening_mode else {}
+        if opening_mode:
+            for split in dataset.splits:
+                if split.known is None or split.known > datetime.combine(split.effective, time.min, MOSCOW):
+                    raise ValueError(f"{split.secid}: missing or late split publication")
+            if len(plans) != len(dataset.openings):
+                raise ValueError("Duplicate opening plan")
+            for key in ("lot_tier1_fills", "lot_tier2_fills", "lot_unverified",
+                        "lot_not_yet_published", "lot_stale_orders_cancelled"):
+                book.counters[key] = 0
+        transfer = dataset.ticker_transfer if opening_mode else None
         remaining_rebalances = set(rebalances)
         for number, (ts, group) in enumerate(groupby(timeline, key=lambda bar: bar.end)):
             bars = {bar.secid: bar for bar in group}
             start = min(bar.start for bar in bars.values())
             day = start.astimezone(MOSCOW).date()
+            if opening_mode:
+                if ledger.day is not None and ledger.day >= day:
+                    raise ValueError("Expected a single closing batch per day")
+                capital = ledger.equity()
+                if transfer and day >= transfer[2]:
+                    old, new, effective, known = transfer
+                    if known is None or known > datetime.combine(effective, time.min, MOSCOW):
+                        raise ValueError("Missing or late ticker publication")
+                    book.counters["ticker_transfers"] += int(ledger.transfer_ticker(old, new))
+                    transfer = None
+                advance_day(day)
+                if day in plans:
+                    book.execute_opening(plans.pop(day), index, capital, opening_candidate, dividends[day])
+                for ticker in ledger.positions:
+                    if ticker in bars:
+                        ledger.marks[ticker] = bars[ticker].close
+                    else:
+                        book.counters["stale_marks"] += 1
+                        book.skip(day, ticker, "stale_mark", abs(ledger.quantity(ticker))*ledger.marks[ticker])
+                snapshot(ts)
+                continue
             apply_cash_quotes(start, number)
             advance_day(day)
             book.apply_events(start, number)
@@ -210,6 +254,8 @@ class BacktestEngine:
             book.observe_bars(bars.values())
             snapshot(ts, worst)
         apply_cash_quotes(datetime.combine(ledger.day, time.max, MOSCOW), number)
+        if plans:
+            raise ValueError("Missing valuation day for opening")
         if remaining_rebalances:
             book.counters["missing_target_rebalances"] = len(remaining_rebalances)
         if ledger.settings.cash_mode == "lqdt":
@@ -242,7 +288,7 @@ class BacktestEngine:
             abs(row["quantity"] * row["price"] * ledger.instruments[t].multiplier)
             for t, row in terminal.items() if known_sector(sectors, t) is None)
         return BacktestResult(book.signals, book.fills, book.equity, ledger.cashflows, counters,
-                              ledger.quantities(), self.config.accounting.target_aum_rub, ledger.tariff_summary(), terminal, tuple(book.trade_splits))
+                              ledger.quantities(), self.config.accounting.target_aum_rub, ledger.tariff_summary(), terminal, tuple(book.trade_splits), book.skips)
 
 
 class _Simulation:
@@ -257,6 +303,7 @@ class _Simulation:
         self.bar_numbers = Counter()
         self.ranges = {}
         self.trade_splits = []
+        self.skips = []
         self.last_bar = {}
         self.last_tradable = {}
         self.opening_samples = {}
@@ -547,6 +594,93 @@ class _Simulation:
             elif not self.ledger.quantity(ticker):
                 self.pending.pop(ticker)
                 self.protection.pop(ticker, None)
+
+    def skip(self, day, ticker, reason, amount):
+        self.skips.append(dict(day=str(day), secid=ticker, reason=reason, amount_rub=amount))
+
+    def execute_opening(self, plan, index, capital, candidate, dividends):
+        signal, day = plan.signal_ts, plan.day
+        decision = signal.astimezone(MOSCOW).date()
+        if decision >= day or len(set(plan.ranking)) != len(plan.ranking):
+            raise ValueError("Invalid opening decision")
+        quotes = {q.secid: q for q in plan.quotes}
+        if len(quotes) != len(plan.quotes) or any(
+                q.start.astimezone(MOSCOW).date() != day for q in quotes.values()):
+            raise ValueError("Invalid opening quotes")
+        ctx = PointInTimeMarketView(index, signal)
+        universe = set(ctx.universe())
+        # Admission precedes selection. Neither quote availability nor price determines weights.
+        eligible = []
+        blocked = set()
+        lots = {}
+        for t in dict.fromkeys((*plan.ranking, *sorted(self.ledger.positions))):
+            if t not in self.lots:
+                raise ValueError("Missing strict opening lot contract")
+            prior = self.lot_at(t, signal)
+            current = self._lot_event_at(t, datetime.combine(day, time.min, MOSCOW))
+            if current is None or prior is None or current.known > signal:
+                if prior is not None:
+                    self.counters["lot_unverified" if current is None else "lot_not_yet_published"] += 1
+                blocked.add(t)
+            elif self.split_dates.get(t, decision) > decision or prior.lot != current.lot:
+                self.counters["lot_stale_orders_cancelled"] += 1
+                blocked.add(t)
+            else:
+                lots[t] = current.lot
+                if t in universe and t in plan.ranking:
+                    eligible.append(t)
+        selected = eligible[:ceil(len(eligible)/5)] if candidate else eligible
+        weight = capital / len(selected) if selected else 0.
+        orders = []
+        for t in sorted(set(selected) | set(self.ledger.positions) | blocked):
+            held = self.ledger.quantity(t)
+            close, turnover = plan.prior.get(t, (0., 0.))
+            if t in blocked:
+                self.skip(day, t, "lot_or_split", held*self.ledger.marks.get(t, 0.))
+                continue
+            if close <= 0 or turnover <= 0:
+                self.skip(day, t, "missing_prior", abs((weight if t in selected else 0.) -
+                                                       held*self.ledger.marks.get(t, 0.)))
+                continue
+            target = floor(weight / close / lots[t])*lots[t] if t in selected else 0
+            qty = target - held
+            if not qty:
+                continue
+            q = quotes.get(t)
+            if q is None or q.synthetic or q.volume <= 0:
+                self.skip(day, t, "missing_open", abs(qty)*close)
+                continue
+            adjustment = sum(e.amount for e in dividends if e.secid == t
+                             and e.known is not None and e.known <= q.start)
+            if not valid_open(q.open, close, adjustment):
+                self.skip(day, t, "price_scale", abs(qty)*close)
+                continue
+            orders.append((q.start, qty > 0, t, qty, turnover))
+        self.used.clear()
+        for ts, buy, t, qty, turnover in sorted(orders):
+            q = quotes[t]
+            if not self.lot_ready(t, ts, signal):
+                self.skip(day, t, "lot_unavailable", abs(qty)*q.open)
+                continue
+            spec = self.ledger.instruments[t]
+            def attempt(size, quote=q, instrument=spec, limit=turnover):
+                return self.engine.execution.market(quote, instrument, size, signal, reason="opening_target",
+                                                    opening_turnover_rub=limit, sigma=0.)
+            fill = attempt(qty)
+            reason = "participation_or_lot"
+            if buy and fill and fill.notional + fill.commission > self.ledger.available_cash():
+                unit = (fill.notional + fill.commission)/fill.qty
+                affordable = floor(self.ledger.available_cash()/(unit*spec.lot))*spec.lot
+                fill = attempt(affordable)
+                reason = "cash"
+            if buy and fill and not self.within_exposure(fill, ctx):
+                fill, reason = None, "exposure"
+            if fill:
+                self.book_fill(fill, q, qty)
+                self.ledger.marks[t] = q.open
+            remaining = qty - (fill.qty if fill else 0)
+            if remaining:
+                self.skip(day, t, reason, abs(remaining)*q.open)
 
     def execute_targets(self, rebalance, bars, index):
         deltas = []

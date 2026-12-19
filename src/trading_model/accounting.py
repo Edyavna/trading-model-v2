@@ -35,6 +35,7 @@ class AccountingConfig:
     lqdt_tax_rate: float = .13
     lqdt_settlement_sessions: int = 1
     lqdt_participation: float = .02
+    require_workday_for_estimate: bool = False
 
     def __post_init__(self):
         if (self.target_aum_rub <= 0 or not .15 <= self.ruble_buffer_fraction <= .20
@@ -262,6 +263,16 @@ class PortfolioLedger:
             raise ValueError("Equity lot on futures contract")
         self.instruments[event.secid] = (replace(spec, lot=event.lot) if spec else Instrument(event.lot))
 
+    def transfer_ticker(self, old, new):
+        """A dated 1:1 code change carries basis and mark, without a fill."""
+        if old not in self.positions:
+            return False
+        if new in self.positions or any(self.instruments[t].futures for t in (old, new)):
+            raise ValueError("Ambiguous ticker transfer")
+        self.positions[new] = self.positions.pop(old)
+        self.marks[new] = self.marks.pop(old)
+        return True
+
     def apply_split(self, event: Split):
         key = event.secid, event.effective
         terms = event.new_shares, event.old_shares, event.lot_after
@@ -370,7 +381,7 @@ class PortfolioLedger:
             if qty > 0:
                 self.dividend_receivable_rub += amount
                 if due is None and self.settings.dividend_policy == "statutory_lag" and event.record_date:
-                    stop = bisect_right(self.business_days, event.record_date) + 24
+                    stop = bisect_right(self.business_days, event.record_date) + (25 if self.settings.require_workday_for_estimate else 24)
                     if stop < len(self.business_days):
                         due, estimated = self.business_days[stop], True
             else:
@@ -384,7 +395,8 @@ class PortfolioLedger:
         unsettled = []
         for claim in self.dividend_claims:
             due = claim.payment_day
-            if due is None or due > day or claim.estimated and (due >= day or not market_session):
+            wait = not market_session or (not self.settings.require_workday_for_estimate and due == day)
+            if due is None or due > day or claim.estimated and wait:
                 unsettled.append(claim)
                 continue
             if claim.amount < 0 and self.settings.short_dividend_tax_deductible:
