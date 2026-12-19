@@ -41,10 +41,12 @@ class LotChange:
     known: datetime
     lot: int
     source: str
+    evidence_tier: str = "direct_publication"
 
     def __post_init__(self):
         if (type(self.lot) is not int or self.lot <= 0 or self.board != "TQBR"
-                or self.known.utcoffset() is None):
+                or self.known.utcoffset() is None
+                or self.evidence_tier not in {"direct_publication", "verified_stationary_baseline"}):
             raise ValueError("Invalid equity lot event")
 
 

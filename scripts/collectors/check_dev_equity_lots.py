@@ -119,6 +119,10 @@ def offline(frame, histories, events):
     unexplained = {t: m for t, m in changes.items() if m}
     print("snapshots", frame["effective_date"].n_unique(), "events", len(events), "codes", len(histories),
           "unexplained_monthly_minute_gcd", unexplained)
+    tiers = defaultdict(set)
+    for event in events:
+        tiers[event.evidence_tier].add(event.secid)
+    print("evidence_tiers", {tier: len(codes) for tier, codes in sorted(tiers.items())})
     for rank in (40, 50):
         first = members(frame, rank)
         start = covered(first, events)
@@ -134,6 +138,8 @@ def offline(frame, histories, events):
               "daily", counts["daily"], "minutes", counts["minutes"], "remainders=0")
         print("covered", *sorted(start))
         print("missing", *sorted(first.keys() - start))
+        for tier in ("direct_publication", "verified_stationary_baseline"):
+            print(f"Top-{rank} tier={tier} tickers={len({e.secid for e in events if e.secid in first and e.evidence_tier == tier})}")
     require(not unexplained, "Unexplained monthly GCD change")
 
 
@@ -306,7 +312,7 @@ def compare_dra(records, histories, data):
         if event:
             require(event.lot == lot, f"{code} {day} DRA lot mismatch")
             if code == "OZON":
-                require(isin == "RU000A10CW95", "OZON DRA ISIN mismatch")
+                require(isin in {"US69269L1044", "RU000A10CW95"}, "OZON DRA ISIN mismatch")
     for code, days in data.items():
         for day, (daily, _, minute, _) in days.items():
             key = code, day

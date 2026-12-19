@@ -465,6 +465,11 @@ class _Simulation:
 
     def book_fill(self, fill, bar, requested):
         self.record(fill, bar.end)
+        if bar.secid in self.lots:
+            active_lot = self.lot_at(bar.secid, bar.end)
+            if active_lot is not None:
+                self.counters["lot_tier2_fills" if active_lot.evidence_tier == "verified_stationary_baseline"
+                               else "lot_tier1_fills"] += 1
         self.used[bar.secid] = self.used.get(bar.secid, 0.) + fill.notional
         self.counters["liquidity_clipped_orders"] += int(abs(fill.qty) < abs(requested))
 

@@ -28,6 +28,7 @@ packages = ["src/trading_model"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q --strict-markers"
+pythonpath = ["."]
 
 [tool.ruff]
 target-version = "py312"

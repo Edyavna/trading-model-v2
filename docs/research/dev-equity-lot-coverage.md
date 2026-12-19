@@ -1,7 +1,7 @@
 ---
 date: 2026-12-16
 date_kind: created
-updated: 2026-12-16
+updated: 2026-12-19
 ---
 
 # Шаг 1.2 C. Покрытие лотов акций Dev
@@ -69,3 +69,7 @@ uv run --locked --extra dev python scripts/collectors/check_dev_equity_lots.py -
 Дополнительно в Top-50 остаются AMEZ BLNG FIXP IVAT LNTA LNZL LSNG OZPH POGR SOFL TGKA UWGN. У AMEZ отмена опубликована после первого членства. Выпавшие коды сохраняем в исторической выборке.
 
 Предварительные уведомления для сверки с окончательными решениями — [ASTR](https://www.moex.com/n64562), [EUTR](https://www.moex.com/n65107), [POSI](https://www.moex.com/n38914), [SVCB](https://www.moex.com/n65794), [UGLD](https://www.moex.com/n65320), [WUSH](https://www.moex.com/n53365), [YDEX](https://www.moex.com/n69475), [IVAT](https://www.moex.com/n69785), [OZPH](https://www.moex.com/n73907).
+
+## Итог schema v2 (2026-12-18)
+
+Каталог расширен до 98 Top-50 кодов и 112 событий. Офлайн-аудит даёт 82/82 Top-40 и 98/98 Top-50, `remainders=0`, `unexplained_monthly_minute_gcd={}`. Tier 1 содержит прямые публикации, включая девять IPO. Tier 2 содержит только первую запись SECID и разделён на `moex_lot_before`, `moex_dra_2025` и `stationary_volume_gcd`. OZPH имеет DRA lot 10. Месячный НОД минут равен 10 до и после 2025-10, кроме 2025-10-27, где локальные 59 утренних баров имеют единичные объёмы. Это окно покрывается `configs/dev_minute_units.json` и не является сменой лота.

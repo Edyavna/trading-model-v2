@@ -208,7 +208,7 @@ def test_step12_lot_sensitivity(archive, tmp_path, monkeypatch):
     for lot, expected in [(1, 41), (10, 40), (100, 0)]:
         row = dict(secid="TCSG", board="TQBR", effective_from="2024-10-01", published_date="2024-09-01",
                    lot=lot, source="https://www.moex.com/n32197")
-        path.write_text(json.dumps(dict(schema_version=1, events=[row])))
+        path.write_text(json.dumps(dict(schema_version=2, events=[dict(row, evidence_tier="direct_publication")])))
         ds = data_view.load_dev(archive[0], archive[0], ["TCSG"])
         result = runner.run(Buy(), ds)
         actual = result.unresolved.get("TCSG", 0)
@@ -236,7 +236,7 @@ def test_step12c_confirmed_lot(archive, tmp_path, monkeypatch):
     real = json.loads(data_view.LOT_PATH.read_text())["events"]
     monkeypatch.setattr(data_view, "LOT_PATH", path)
     for events, expected in [([], 0), (real, 40)]:
-        path.write_text(json.dumps(dict(schema_version=1, events=events)))
+        path.write_text(json.dumps(dict(schema_version=2, events=events)))
         ds = data_view.load_dev(archive[0], archive[0], ["AFLT"])
         result = runner.run(Buy(), ds)
         actual = result.unresolved.get("AFLT", 0)

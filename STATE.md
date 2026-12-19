@@ -1,7 +1,7 @@
 ---
 date: 2026-12-10
 date_kind: created
-updated: 2026-12-18
+updated: 2026-12-19
 ---
 
 # Состояние ML Geek v2
@@ -34,3 +34,5 @@ updated: 2026-12-18
 
 Прогонов: 10. `N_trials=31`.
 <!-- registry:end -->
+
+- Шаг 1.2 E реализуется в `feat/step12e-lot-tiers-and-coverage`. Акционная часть Dev покрыта 82/82 Top-40 и 98/98 Top-50 по schema v2. Tier 2 ограничен стартовыми baseline, внутрипериодные изменения остаются Tier 1. N_trials=31 не изменён.
