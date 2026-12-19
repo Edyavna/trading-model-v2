@@ -68,7 +68,8 @@ class Dataset:
     def slice_until(self, cutoff):
         local_day = cutoff.astimezone(MOSCOW).date()
         return replace(
-            self, openings=tuple(replace(p, quotes=tuple(q for q in p.quotes if q.start <= cutoff))
+            self, cash_fund_quotes=tuple(q for q in self.cash_fund_quotes if q.ts <= cutoff),
+            openings=tuple(replace(p, quotes=tuple(q for q in p.quotes if q.start <= cutoff))
                                  for p in self.openings if p.day <= local_day),
             opening_audit=tuple(row for row in self.opening_audit
                                 if datetime.fromisoformat(row["observed_at"]) <= cutoff),
@@ -91,7 +92,12 @@ class Dataset:
 
     def corrupt_after(self, cutoff):
         prefix = self.slice_until(cutoff)
-        return replace(prefix, bars=prefix.bars + tuple(
+        plans = tuple(replace(plan, quotes=tuple(
+            q if q.start <= cutoff else replace(q, volume=0, synthetic=True)
+            for q in plan.quotes)) for plan in self.openings)
+        fund = tuple(q if q.ts <= cutoff else replace(q, volume=0, close=None)
+                     for q in self.cash_fund_quotes)
+        return replace(prefix, openings=plans, cash_fund_quotes=fund, bars=prefix.bars + tuple(
             replace(bar, open=bar.open * 10, high=bar.high * 10, low=bar.low * 10,
                     close=bar.close * 10, volume=0, value_rub=0, synthetic=True)
             for bar in self.bars if bar.end > cutoff))
@@ -405,11 +411,11 @@ def load_dev(start, end, tickers, *, minutes=1, rank=40, business_days=()):
                    cash_fund_quotes=_load_cash_fund(start, end), business_days=tuple(business_days))
 
 
-def opening_schedule(calendar, first):
+def opening_schedule(calendar, first, *, step=10):
     i = calendar.index(first)
     if i < 61 or calendar != sorted(set(calendar)):
         raise ValueError("Invalid calendar or insufficient warmup")
-    return calendar[i::10]
+    return calendar[i::step]
 
 
 def _opening_quotes(days, codes, switch, archive):
@@ -461,7 +467,7 @@ def opening_business_days():
         day += timedelta(days=1)
 
 
-def load_opening_dev(rank_signal):
+def load_opening_dev(rank_signal, *, daily_lqdt=False):
     """Build closing marks and scheduled first prints without minute Bar history."""
     def rows(name, columns):
         frame = _safe_parquet(PROCESSED / (name + ".parquet")).select(*columns).collect()
@@ -476,6 +482,8 @@ def load_opening_dev(rank_signal):
     calendar = sorted(benchmark)
     days = opening_schedule(calendar, start)
     sessions = calendar[calendar.index(start):]
+    if daily_lqdt:
+        days = sessions
     if len(sessions) != 854 or sessions[-1] != end:
         raise ValueError("Unexpected MCFTR coverage")
     switch = ticker_switch()
@@ -492,7 +500,7 @@ def load_opening_dev(rank_signal):
         raise ValueError("Incomplete PIT universe")
     codes = tuple(sorted(set().union(*members.values())))
     rates = tuple((date.fromisoformat(d), c/100) for t, d, c in
-                  rows("risk_free_daily", ["secid", "tradedate", "close"]) if t == "RUSFAR" and c)
+                  rows("risk_free_daily", ["secid", "tradedate", "close"]) if t == "RUSFAR" and (c or daily_lqdt and c is not None))
     business = tuple(opening_business_days())
     adjusted = {(t, date.fromisoformat(d)): c for t, d, c in
                 rows("stocks_daily_adjusted", ["secid", "tradedate", "close"]) if t in codes and c and c > 0}
@@ -502,7 +510,9 @@ def load_opening_dev(rank_signal):
         if t in codes and c and c > 0 and not (t == "T" and day < boundary or t == "TCSG" and day >= boundary):
             daily[day][t] = (c, value or 0.)
     archive = {}
-    quotes = _opening_quotes(days, codes, boundary, archive)
+    quotes = defaultdict(list)
+    for offset in range(0, len(days), 50):
+        quotes.update(_opening_quotes(days[offset:offset+50], codes, boundary, archive))
     dividends = load_dev_dividends(PROCESSED, start, end, codes)
     splits = _load_dev_splits(end, codes)
     audit = []
@@ -531,11 +541,18 @@ def load_opening_dev(rank_signal):
             ts = datetime.combine(d, datetime.max.time(), MOSCOW)
             bars.extend(Bar(t, ts-timedelta(minutes=1), ts, c, c, c, c, 0, 0., True)
                         for t, (c, _) in sorted(daily[d].items()))
+        if daily_lqdt:
+            prior.clear()
         prior.update(daily[d])
     dataset = Dataset(tuple(bars), universes, rates, dividends, opening_audit=tuple(audit),
                       splits=splits, business_days=business, equity_lot_required=codes,
                       lot_changes=dev_lots(end, codes, splits), openings=tuple(plans),
                       ticker_transfer=("TCSG", "T", boundary, known), _ordered_bars=True)
+    if daily_lqdt:
+        fund = tuple(q for q in _load_cash_fund(start, end) if q.day in signals)
+        if not fund:
+            raise ValueError("Missing cash fund")
+        return replace(dataset, cash_fund_quotes=fund), benchmark
     return dataset, {d: benchmark[d] for d in sessions}
 
 

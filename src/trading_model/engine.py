@@ -99,15 +99,15 @@ class BacktestEngine:
                     raise ValueError(f"Invalid long-only spot target for {ticker}: {target}")
         return self._run(None, dataset, rebalances)
 
-    def run_openings(self, dataset, *, candidate=False):
+    def run_openings(self, dataset, *, candidate=False, regimes=None):
         """Long-only spot. One valuation batch per day, first prints separate from marks."""
         if (not dataset.openings or not dataset.equity_lot_required
                 or any(i.futures or i.multiplier != 1 for i in self.instruments.values())
                 or self.execution.profile or self.execution.adv or self.execution.observed_spread):
             raise ValueError("Expected dated spot lots and fixed opening spread")
-        return self._run(None, dataset, {}, opening_candidate=candidate)
+        return self._run(None, dataset, {}, opening_candidate=candidate, regimes=regimes)
 
-    def _run(self, strategy, dataset, rebalances, *, opening_candidate=None):
+    def _run(self, strategy, dataset, rebalances, *, opening_candidate=None, regimes=None):
         ledger = PortfolioLedger(self.config.accounting, self.instruments, business_days=dataset.business_days)
         timeline = dataset.bars if dataset._ordered_bars else sorted(
             dataset.bars, key=lambda bar: (bar.end, bar.secid))
@@ -185,7 +185,8 @@ class BacktestEngine:
                 book.counters["cash_fund_quotes_observed"] += 1
                 book.counters["cash_fund_untradable_quotes"] += int(not quote.tradable)
                 book.refresh_margin(quote.ts)
-                snapshot(quote.ts)
+                if not opening_mode:
+                    snapshot(quote.ts)
 
         opening_mode = opening_candidate is not None
         plans = {p.day: p for p in dataset.openings} if opening_mode else {}
@@ -199,6 +200,11 @@ class BacktestEngine:
                         "lot_not_yet_published", "lot_stale_orders_cancelled"):
                 book.counters[key] = 0
         transfer = dataset.ticker_transfer if opening_mode else None
+        risk_on = None
+        waiting = False
+        if regimes is not None and (ledger.settings.cash_mode != "lqdt" or opening_candidate
+                                    or not regimes or not regimes.keys() <= plans.keys()):
+            raise ValueError("Expected scheduled LQDT regime decisions")
         remaining_rebalances = set(rebalances)
         for number, (ts, group) in enumerate(groupby(timeline, key=lambda bar: bar.end)):
             bars = {bar.secid: bar for bar in group}
@@ -215,7 +221,33 @@ class BacktestEngine:
                     book.counters["ticker_transfers"] += int(ledger.transfer_ticker(old, new))
                     transfer = None
                 advance_day(day)
-                if day in plans:
+                if regimes is not None:
+                    plan = plans.pop(day, None)
+                    scheduled = day in regimes
+                    if scheduled:
+                        new = regimes[day]
+                        if type(new) is not bool:
+                            raise ValueError("Expected boolean risk regime")
+                        book.counters["switches"] += int(risk_on is not None and new != risk_on)
+                        if new != risk_on:
+                            waiting = new
+                            ledger.lqdt_cash_target = 0.
+                            ledger.lqdt_order = 0
+                        risk_on = new
+                    if risk_on is None or plan is None:
+                        raise ValueError("Missing daily plan or initial regime")
+                    if waiting and (ledger.lqdt_units or ledger.lqdt_pending_sales):
+                        ledger.request_lqdt_cash(ledger.cash_rub + ledger.lqdt_pending_rub + ledger.lqdt_rub)
+                        book.counters["transition_days"] += 1
+                    else:
+                        book.counters["risk_on_days" if risk_on else "risk_off_days"] += 1
+                        if scheduled or waiting or (not risk_on and ledger.positions):
+                            ledger.lqdt_cash_target = 0.
+                            waiting = False
+                            budget = max(0., capital - ledger.cash_reserve())
+                            target = plan if risk_on else replace(plan, ranking=())
+                            book.execute_opening(target, index, budget, False, dividends[day])
+                elif day in plans:
                     book.execute_opening(plans.pop(day), index, capital, opening_candidate, dividends[day])
                 for ticker in ledger.positions:
                     if ticker in bars:
@@ -223,6 +255,11 @@ class BacktestEngine:
                     else:
                         book.counters["stale_marks"] += 1
                         book.skip(day, ticker, "stale_mark", abs(ledger.quantity(ticker))*ledger.marks[ticker])
+                if ledger.settings.cash_mode == "lqdt":
+                    if cash_quotes and cash_quotes[0].day < day:
+                        raise ValueError("Cash quote outside opening calendar")
+                    ts = datetime.combine(day, time.max, MOSCOW)
+                    apply_cash_quotes(ts, number)
                 snapshot(ts)
                 continue
             apply_cash_quotes(start, number)

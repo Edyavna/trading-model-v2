@@ -35,3 +35,5 @@ updated: 2026-12-19
 
 Прогонов: 12. `N_trials=36`.
 <!-- registry:end -->
+
+[H-027](experiments/hypotheses/H-027.md) preregistered, zero trials. Synthetic tests only.
