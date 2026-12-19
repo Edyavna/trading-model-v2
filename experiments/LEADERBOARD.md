@@ -1,12 +1,12 @@
 ---
 date: 2026-12-13
 date_kind: cataloged
-updated: 2026-12-13
+updated: 2026-12-19
 ---
 
 # Последний статус гипотез
 
-Прогонов: 10. N_trials: 31.
+Прогонов: 11. N_trials: 32.
 
 | Гипотеза | Статус | Прогон |
 | --- | --- | --- |
@@ -24,6 +24,6 @@ updated: 2026-12-13
 | H-016 | `diagnostic_time_series` | `20261210T222130704035Z` |
 | H-017 | `diagnostic_partial_adjustment` | `20261210T222130704035Z` |
 | H-018 | `diagnostic_retrospective_control` | `20261210T222243472713Z` |
-| H-019 | `diagnostic_retrospective_control` | `20261210T222243472713Z` |
+| H-019 | `inconclusive` | `h019-20261219-step2b` |
 | H-020 | `diagnostic_one_year` | `20261211T081235518978Z` |
 | H-021 | `diagnostic_one_year` | `20261211T184550546061Z` |

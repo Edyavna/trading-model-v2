@@ -3,6 +3,7 @@ import csv
 import io
 import json
 import re
+from datetime import date
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
@@ -78,7 +79,11 @@ def sync(root=ROOT):
     writer.writerows(rows)
 
     latest = {row["hypothesis"]: row for row in tracked}
-    updated = max(["2026-12-13", *(f"{r['run_id'][:4]}-{r['run_id'][4:6]}-{r['run_id'][6:8]}" for r in tracked)])
+    updated = date(2026, 12, 13)
+    for row in tracked:
+        stamp = re.search(r"(?:^|-)([0-9]{8})(?=T|-|$)", row["run_id"])
+        if stamp:
+            updated = max(updated, date.fromisoformat(stamp[1]))
     leaderboard = [
         "---", "date: 2026-12-13", "date_kind: cataloged", f"updated: {updated}", "---", "",
         "# Последний статус гипотез", "", f"Прогонов: {runs}. N_trials: {trials}.", "",
