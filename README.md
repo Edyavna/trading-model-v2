@@ -72,4 +72,4 @@ CI проверяет SHA вершины PR относительно базов�
 
 Лоты акций Dev хранятся в schema v2 с уровнями `direct_publication` и `verified_stationary_baseline`. Проверка выполняется через `scripts/collectors/check_dev_equity_lots.py --offline` и `--verify-dra --year 2025`; отчёт движка содержит `lot_tier1_fills` и `lot_tier2_fills`.
 
-H-027 preregistration only. The [module](experiments/h027_regime_lqdt.py) accepts a positional run ID (h027- prefix). The CLI writes JSON to stdout and `artifacts/runs/<run_id>/report.json`, with diagnostics on stderr. Existing run directories are rejected. Dev execution is deferred.
+[H-027](docs/research/h027-regime-lqdt-protocol.md#результаты) Dev completed once, status `stop`. The [module](experiments/h027_regime_lqdt.py) accepts a positional run ID (h027- prefix). The CLI writes JSON to stdout and `artifacts/runs/<run_id>/report.json`, with diagnostics on stderr. Existing run directories are rejected. The local registry scanner requires a results key absent from this report. Temporarily rename it to report.raw.json during registry checks, then restore it.

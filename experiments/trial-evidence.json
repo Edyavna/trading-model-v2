@@ -218,5 +218,14 @@
         "evaluated": true
       }
     }
+  },
+  {
+    "run_id": "h027-20261220-dev",
+    "results": {
+      "H-027": {
+        "status": "stop",
+        "evaluated": true
+      }
+    }
   }
 ]
