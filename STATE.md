@@ -33,7 +33,7 @@ updated: 2026-12-20
 <!-- registry:start -->
 ## Реестр экспериментов
 
-Прогонов: 15. `N_trials=41`.
+Прогонов: 16. `N_trials=42`.
 <!-- registry:end -->
 
 [H-027](docs/research/h027-regime-lqdt-protocol.md#результаты) — `stop`. Base 44,54% против 32,31% у акций и 51,29% у LQDT. Одна попытка.
@@ -42,4 +42,4 @@ updated: 2026-12-20
 
 [H-031](experiments/hypotheses/H-031.md) — Stage 2 MX, 1 попытка, `inconclusive`. Оба основных ДИ включают ноль.
 
-[H-032](experiments/hypotheses/H-032.md) — предрегистрация Stage 1 для пар обычных акций и префов, 0 попыток.
+[H-032](docs/research/h032-ord-pref-pairs-protocol.md#результаты) — Stage 1, 1 попытка, `diagnostic_fail`. Rank IC 0,04741, ДИ включает ноль. Торгового допуска нет.
