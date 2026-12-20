@@ -6,6 +6,8 @@ updated: 2026-12-20
 
 # Состояние ML Geek v2
 
+[Снимки MOEX ISS](docs/research/moex-forward-logger.md)
+
 ## Текущая цель
 
 Закрыть пробелы данных и исполнения до новых экономических повторов. Lockbox 2026 закрыт до шага 3.2. [Хроника волн и задач 1–9](docs/research/governance-history.md).
