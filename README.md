@@ -6,6 +6,8 @@ updated: 2026-12-20
 
 # ML Geek v2
 
+[Дневные данные AlgoPack EQ за Dev](docs/research/algopack-eq-dev-collector.md)
+
 [Снимки MOEX ISS и авторизация AlgoPack](docs/research/moex-forward-logger.md)
 
 Исследовательская платформа для акций и деривативов MOEX. Версия v1 с историческими исследованиями и сборщиками остаётся в соседнем репозитории `ml-geek`. Код v2 размещается в `src/trading_model/`.
