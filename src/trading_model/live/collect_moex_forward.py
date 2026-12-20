@@ -1,4 +1,4 @@
-"""Direct ISS snapshots. No trading or broker dependencies."""
+"""ISS snapshots. No trading or broker dependencies."""
 
 import argparse
 import gzip
@@ -8,12 +8,13 @@ import os
 import ssl
 import time
 from datetime import UTC, date, datetime
-from http.client import HTTPException
 from pathlib import Path
-from urllib import request
-from urllib.error import HTTPError
 from uuid import uuid4
 from zoneinfo import ZoneInfo
+
+import httpx
+
+from trading_model import moex_transport as transport
 
 ROOT = Path(__file__).resolve().parents[3]
 CA = ROOT / "configs/Russian_Trusted_Root_CA.cer"
@@ -49,17 +50,32 @@ def endpoints(day, intraday):
             )
 
 
-class DirectHTTPS(request.HTTPRedirectHandler):
-    def redirect_request(self, *args, **kwargs):
-        return None
+class ForwardClient(transport.StreamCounter):
+    def __init__(self, ca):
+        self.ctx = ssl.create_default_context(cafile=str(ca))
+        super().__init__()
+        self.client = transport.new_client(self.ctx, 25)
+
+    def get(self, url, headers):
+        try:
+            r = self.client.get(url, headers=headers)
+        except (httpx.TransportError, OSError):
+            pass
+        else:
+            self.observe(r)
+            return r
+        raise ConnectionError("MOEX transport failed")
+
+    def reconnect(self):
+        self.close()
+        self.client = transport.new_client(self.ctx, 25)
+
+    def close(self):
+        self.client.close()
 
 
 def opener(ca):
-    ctx = ssl.create_default_context()
-    ctx.load_verify_locations(cafile=str(ca))
-    return request.build_opener(
-        request.ProxyHandler({}), request.HTTPSHandler(context=ctx), DirectHTTPS()
-    )
+    return ForwardClient(ca)
 
 
 def now():
@@ -82,31 +98,30 @@ def save(path, obj):
 
 def fetch(client, d, token):
     target = d["url"]
+    headers = {}
     if token and target.startswith(APIM + FUTOI):
-        target = request.Request(target)
-        target.add_unredirected_header("Authorization", "Bearer " + token)
+        headers["Authorization"] = "Bearer " + token
     for attempt in range(3):
-        d.update(http_status=None, server_date_header=None, received_at_utc=None)
+        d.update(http_status=None, server_date_header=None, received_at_utc=None, retries=attempt)
         try:
-            with client.open(target, timeout=25) as r:
-                d.update(http_status=r.status, server_date_header=r.headers.get("Date"))
-                raw = r.read()
-                d["received_at_utc"] = now()
-                return raw
-        except HTTPError as exc:
+            r = client.get(target, headers=headers)
+        except (OSError, httpx.TransportError):
+            if attempt == 2:
+                break
+            client.reconnect()
+        else:
+            transport.check_echo(token, r.headers)
             d.update(
-                http_status=exc.code,
-                server_date_header=exc.headers.get("Date"),
+                http_status=r.status_code,
+                server_date_header=r.headers.get("Date"),
                 received_at_utc=now(),
             )
-            exc.close()
-            if attempt == 2 or not (exc.code == 429 or 500 <= exc.code < 600):
-                raise
-        except (OSError, HTTPException):
-            if attempt == 2:
-                raise
+            if 200 <= r.status_code < 300:
+                return r.read()
+            if attempt == 2 or not (r.status_code == 429 or 500 <= r.status_code < 600):
+                raise ValueError("HTTP failure")
         time.sleep(2**attempt)
-    raise RuntimeError
+    raise ConnectionError("MOEX retries exhausted")
 
 
 def highlights(data, day=None):
@@ -167,12 +182,9 @@ def collect(client, folder, name, url, token):
     )
     try:
         raw = fetch(client, d, token)
-        if token and (token.encode() in raw or token in str(d["server_date_header"])):
-            d["server_date_header"] = None
-            raise ValueError("credential echo")
+        transport.check_echo(token, raw)
         obj = json.loads(raw.decode("utf-8-sig"))
-        if token and token in json.dumps(obj, ensure_ascii=False):
-            raise ValueError("encoded credential echo")
+        transport.check_echo(token, json.dumps(obj, ensure_ascii=False))
         file = name + ".json.gz"
         atomic(folder / file, gzip.compress(raw, mtime=0))
         d.update(file=file, raw_bytes=len(raw), sha256=hashlib.sha256(raw).hexdigest())
@@ -228,10 +240,17 @@ def main(argv=None):
     client = opener(args.ca_file)
     token = os.environ.get("MOEX_ALGOPACK_TOKEN", "").strip()
     datasets, objects = {}, {}
-    for name, url in endpoints(day, args.include_intraday or slot == "post_evening"):
-        datasets[name], objects[name] = collect(client, folder, name, url, token)
+    try:
+        for name, url in endpoints(day, args.include_intraday or slot == "post_evening"):
+            datasets[name], objects[name] = collect(client, folder, name, url, token)
+    finally:
+        client.close()
     errors = sum(d["error"] is not None for d in datasets.values())
     summary = dict(
+        transport_mode=transport.mode(),
+        connections=client.connections if isinstance(client, ForwardClient) else None,
+        retries=sum(d["retries"] for d in datasets.values()),
+        seconds=round((datetime.now(UTC) - start).total_seconds(), 3),
         rows_written=sum(d["row_count"] for d in datasets.values()),
         errors_count=errors,
         status="error" if errors else "ok",

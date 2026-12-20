@@ -18,6 +18,8 @@ from tempfile import NamedTemporaryFile
 import httpx
 import polars as pl
 
+from trading_model import moex_transport as transport
+
 ROOT = Path(__file__).resolve().parents[2]
 CACHE = ROOT / "data/cache/algopack_eq_dev"
 OUT = ROOT / "data/processed"
@@ -73,7 +75,7 @@ def check_stamps(row):
             raise ValueError("Invalid timestamp format")
 
 
-class API:
+class API(transport.StreamCounter):
     def __init__(self):
         self.token = os.environ["MOEX_ALGOPACK_TOKEN"]
         if not self.token.strip():
@@ -82,17 +84,12 @@ class API:
             cafile=str(ROOT / "configs/Russian_Trusted_Root_CA.cer")
         )
         self.retries = []
-        self.stream = None
-        self.connections = self.requests = 0
+        super().__init__()
+        self.requests = 0
         self.open()
 
     def open(self):
-        self.client = httpx.Client(
-            verify=self.ctx,
-            trust_env=False,
-            follow_redirects=False,
-            timeout=httpx.Timeout(30, connect=20),
-        )
+        self.client = transport.new_client(self.ctx, 30)
 
     def __enter__(self):
         return self
@@ -114,16 +111,11 @@ class API:
                 reason = type(exc).__name__
             else:
                 self.requests += 1
-                stream = r.extensions.get("network_stream")
-                if stream is not self.stream:
-                    self.connections += 1
-                    self.stream = stream
-                if self.token in r.text or self.token in str(r.headers):
-                    raise ValueError("Credential reflected")
+                self.observe(r)
+                transport.check_echo(self.token, r.content, r.headers)
                 if r.status_code == 200:
                     obj = r.json()
-                    if self.token in str(obj):
-                        raise ValueError("Credential reflected")
+                    transport.check_echo(self.token, json.dumps(obj, ensure_ascii=False))
                     for table in obj.values():
                         if any(c.upper() == "ERROR_MESSAGE" for c in table.get("columns", [])):
                             raise ValueError("ISS ERROR_MESSAGE")
@@ -361,6 +353,7 @@ def main(argv=None):
             json.dumps(
                 report
                 | dict(
+                    transport_mode=transport.mode(),
                     seconds=round(time.monotonic() - start, 2),
                     responses=api.requests,
                     connections=api.connections,

@@ -12,7 +12,16 @@ if ((Test-Market $now) -and !$AllowMarketHours) {
 $root = (Resolve-Path "$PSScriptRoot/../..").Path
 $previous = $env:MOEX_ALGOPACK_TOKEN
 $p = $null
+$previousProxy = $env:MOEX_HTTPS_PROXY
 try {
+    if ($null -eq $previousProxy) {
+        $configPath = Join-Path $env:LOCALAPPDATA 'ml-geek/live_env.json'
+        if (Test-Path -LiteralPath $configPath) {
+            try {
+                $env:MOEX_HTTPS_PROXY = (Get-Content -Raw -Encoding UTF8 -LiteralPath $configPath | ConvertFrom-Json).MOEX_HTTPS_PROXY
+            } catch { throw 'Invalid local MOEX configuration' }
+        }
+    }
     $info = New-Object System.Diagnostics.ProcessStartInfo
     $info.FileName = (Get-Command uv -CommandType Application).Source
     $info.WorkingDirectory = $root
@@ -34,6 +43,7 @@ try {
     $p.WaitForExit()
     $code = $p.ExitCode
 } finally {
+    $env:MOEX_HTTPS_PROXY = $previousProxy
     $env:MOEX_ALGOPACK_TOKEN = $previous
     if ($null -ne $p) { $p.Dispose() }
 }
