@@ -41,3 +41,5 @@ updated: 2026-12-20
 [H-028–H-030](docs/research/h028-h030-futoi-commodities-protocol.md#результаты) — H-028 diagnostic_pass, H-029 и H-030 diagnostic_fail. В certified_2025 у H-028 оба ДИ включают ноль. Торгового допуска нет.
 
 [H-031](experiments/hypotheses/H-031.md) — Stage 2 MX, 1 попытка, `inconclusive`. Оба основных ДИ включают ноль.
+
+[H-032](experiments/hypotheses/H-032.md) — предрегистрация Stage 1 для пар обычных акций и префов, 0 попыток.

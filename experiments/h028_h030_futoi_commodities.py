@@ -194,12 +194,12 @@ def interval(values):
     return np.quantile(valid, [0.025, 0.975]).tolist() if len(valid) else [None, None]
 
 
-def intervals(daily, h):
+def intervals(daily, h, *, seed=28):
     """Circular blocks, shared indices for IC and spread. Resample whole dates."""
     n = len(daily)
     if n < h:
         return [None, None], [None, None]
-    rng = np.random.default_rng(28)
+    rng = np.random.default_rng(seed)
     samples = []
     for _ in range(100):
         starts = rng.integers(n, size=(100, (n + h - 1) // h))
@@ -215,7 +215,7 @@ def intervals(daily, h):
     return interval(ic), interval(spread)
 
 
-def metrics(rows, h, *, bootstrap=False):
+def metrics(rows, h, *, bootstrap=False, seed=28):
     dates, first = np.unique([x.day for x in rows], return_index=True)
     stats = dict(
         dates=len(dates),
@@ -261,7 +261,7 @@ def metrics(rows, h, *, bootstrap=False):
     if top.sum() and bottom.sum():
         stats["spread"] = float(np.average(y, weights=top) - np.average(y, weights=bottom))
     if bootstrap:
-        stats["rank_ic_ci"], stats["spread_ci"] = intervals(daily, h)
+        stats["rank_ic_ci"], stats["spread_ci"] = intervals(daily, h, seed=seed)
     return stats
 
 
