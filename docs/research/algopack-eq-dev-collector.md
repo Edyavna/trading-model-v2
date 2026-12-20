@@ -6,6 +6,9 @@ updated: 2026-12-20
 
 # AlgoPack EQ за Dev
 
+Windows-раннер берёт необязательный `MOEX_HTTPS_PROXY` из процесса, при отсутствии — из `%LOCALAPPDATA%\ml-geek\live_env.json`.
+В отчёте `transport_mode` равен `explicit_proxy` для CONNECT и `direct` при пустом значении.
+
 [Сборщик](../../scripts/collectors/download_algopack_eq_dev.py) и [раннер](../../scripts/windows/run_algopack_dev_backfill.ps1). Срезы SBER на apim.moex.com, 20 декабря 2026. В обеих таблицах data.dates указано 2020-01-03 … 2026-12-20. Это метаданные сервера. Полнота истории и остальных бумаг не проверена. Запросы ограничены 2022-03-28 … 2025-12-31 включительно.
 
 | Дата | tradestats | obstats |

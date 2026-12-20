@@ -6,12 +6,13 @@ import ssl
 from datetime import datetime
 from pathlib import Path
 from unittest.mock import Mock
-from urllib.error import HTTPError
 
+import httpx
 import pytest
 
 from trading_model.live import collect_moex_forward as m
 
+TEST_PROXY = str(httpx.URL("http://127.0.0.1:3128", username="user", password="fixture-only"))
 DATE = "Sun, 20 Dec 2026 12:00:00 GMT"
 RAW = json.dumps(
     {
@@ -37,20 +38,26 @@ RAW = json.dumps(
 
 @pytest.fixture(autouse=True)
 def clean_env(monkeypatch):
+    monkeypatch.setattr(
+        "socket.create_connection", Mock(side_effect=AssertionError("network forbidden"))
+    )
+    monkeypatch.delenv("MOEX_HTTPS_PROXY", raising=False)
     monkeypatch.delenv("MOEX_ALGOPACK_TOKEN", raising=False)
 
 
-def test_tls(monkeypatch):
-    proxy = Mock(wraps=m.request.ProxyHandler)
-    monkeypatch.setattr(m.request, "ProxyHandler", proxy)
+@pytest.mark.parametrize("proxy", ["", TEST_PROXY], ids=["direct", "explicit_proxy"])
+def test_tls(monkeypatch, proxy):
+    monkeypatch.setenv("MOEX_HTTPS_PROXY", proxy)
     build = Mock()
-    monkeypatch.setattr(m.request, "build_opener", build)
+    monkeypatch.setattr(httpx, "Client", build)
     m.opener(m.CA)
-    proxy.assert_called_once_with({})
-    ph, handler, redirect = build.call_args.args
-    assert redirect.redirect_request() is None
-    assert isinstance(ph, type(proxy._mock_wraps({})))
-    assert handler._context.verify_mode == ssl.CERT_REQUIRED and handler._context.check_hostname
+    build.assert_called_once()
+    kw = build.call_args.kwargs
+    assert kw["proxy"] == (proxy or None)
+    assert kw["follow_redirects"] is False
+    assert kw["trust_env"] is False
+    assert kw["verify"].verify_mode == ssl.CERT_REQUIRED and kw["verify"].check_hostname
+    assert kw["timeout"].read == 25 and kw["timeout"].connect == 20
     with pytest.raises(FileNotFoundError):
         m.opener(Path("missing.cer"))
 
@@ -61,20 +68,20 @@ def test_inputs(tmp_path, monkeypatch, capsys):
     fail = False
     calls = []
 
-    def get(url, timeout):
+    def get(url, headers):
         calls.append(url)
-        assert timeout == 25
+        assert headers == {}
         if fail and "RFUD" in url:
-            raise HTTPError(url, 429, "", {}, None)
+            return httpx.Response(429)
         r = io.BytesIO(
             b'{"securities":{"columns":[],"data":[]}}' if "TQTF" in url or "MX.json" in url else RAW
         )
-        r.status = 200
+        r.status_code = 200
         r.headers = {"Date": DATE}
         return r
 
     client = Mock()
-    client.open.side_effect = get
+    client.get.side_effect = get
     factory = Mock(return_value=client)
     monkeypatch.setattr(m, "opener", factory)
 
@@ -138,13 +145,13 @@ def test_variations(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(m, "ROOT", tmp_path)
     client = Mock()
 
-    def response(url, timeout):
+    def response(url, headers):
         r = io.BytesIO(RAW)
-        r.status = 200
+        r.status_code = 200
         r.headers = {}
         return r
 
-    client.open.side_effect = response
+    client.get.side_effect = response
     factory = Mock(return_value=client)
     monkeypatch.setattr(m, "opener", factory)
 
@@ -153,7 +160,7 @@ def test_variations(tmp_path, monkeypatch, capsys):
         assert m.main(["--slot", "smoke", *options]) == 0
         path = Path(json.loads(capsys.readouterr().out)["snapshot_dir"])
         ca = factory.call_args.args[0]
-        urls = [call.args[0] for call in client.open.call_args_list]
+        urls = [call.args[0] for call in client.get.call_args_list]
         with capsys.disabled():
             print(
                 "smoke",
@@ -265,16 +272,15 @@ def test_auth(tmp_path, monkeypatch, capsys, value, source):
         monkeypatch.setenv("MOEX_ALGOPACK_TOKEN", value)
     calls = []
 
-    def get(req, timeout):
-        url = req if isinstance(req, str) else req.full_url
-        calls.append((url, None if isinstance(req, str) else req.get_header("Authorization")))
+    def get(url, headers):
+        calls.append((url, headers.get("Authorization")))
         r = io.BytesIO(RAW.replace(b'"d"', b'"2026-12-18"'))
-        r.status = 200
+        r.status_code = 200
         r.headers = {}
         return r
 
     client = Mock()
-    client.open.side_effect = get
+    client.get.side_effect = get
     monkeypatch.setattr(m, "opener", lambda ca: client)
     assert m.main(["--slot", "smoke", "--include-intraday", "--date", "2026-12-20"]) == 0
     captured = capsys.readouterr()
@@ -302,14 +308,14 @@ def test_error_table(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(m, "ROOT", tmp_path)
     bad = b'{"ok":{"columns":[],"data":[]},"problem":{"columns":["ERROR_MESSAGE"],"data":[["denied"]]}}'
 
-    def get(url, timeout):
+    def get(url, headers):
         r = io.BytesIO(bad if "latest" in url else RAW)
-        r.status = 200
+        r.status_code = 200
         r.headers = {}
         return r
 
     client = Mock()
-    client.open.side_effect = get
+    client.get.side_effect = get
     monkeypatch.setattr(m, "opener", lambda ca: client)
     assert m.main(["--slot", "pre_open"]) == 1
     p = Path(json.loads(capsys.readouterr().out)["snapshot_dir"])
@@ -325,10 +331,10 @@ def test_error_table(tmp_path, monkeypatch, capsys):
 
 def test_echo(tmp_path):
     r = io.BytesIO(b"synthetic-reflection")
-    r.status = 200
+    r.status_code = 200
     r.headers = {"Date": "synthetic-reflection"}
     client = Mock()
-    client.open.return_value = r
+    client.get.return_value = r
     d, obj = m.collect(
         client, tmp_path, "futoi_all_latest", m.ISS + m.FUTOI + ".json", "synthetic-reflection"
     )
@@ -345,10 +351,10 @@ def test_echo(tmp_path):
 )
 def test_escaped_echo(tmp_path, body):
     r = io.BytesIO(body)
-    r.status = 200
+    r.status_code = 200
     r.headers = {}
     client = Mock()
-    client.open.return_value = r
+    client.get.return_value = r
     d, obj = m.collect(
         client, tmp_path, "futoi_all_latest", m.ISS + m.FUTOI + ".json", "synthetic-reflection"
     )
@@ -414,3 +420,82 @@ exit $LASTEXITCODE
         )
         print("child", code, "runner", result.returncode)
         assert result.returncode == code
+
+
+@pytest.mark.parametrize("mode", ["direct", "explicit_proxy"])
+def test_forward_route(tmp_path, monkeypatch, capsys, mode):
+    monkeypatch.setattr(m, "ROOT", tmp_path)
+    monkeypatch.setattr(m.time, "sleep", Mock())
+    monkeypatch.setenv("MOEX_ALGOPACK_TOKEN", "test-bearer")
+    secret = "fixture-only"
+    proxy = "http://user:" + secret + "@127.0.0.1:3128"
+    monkeypatch.setenv("MOEX_HTTPS_PROXY", proxy if mode == "explicit_proxy" else "")
+    factory = Mock()
+    monkeypatch.setattr(httpx, "Client", factory)
+    get = factory.return_value.get
+    get.side_effect = [httpx.ConnectError(proxy), httpx.Response(200, content=RAW)] + [
+        httpx.Response(200, content=RAW) for _ in range(6)
+    ]
+    assert m.main(["--slot", "smoke"]) == 0
+    assert factory.call_count == 2
+    for call in get.call_args_list:
+        url = call.args[0]
+        assert call.kwargs["headers"].get("Authorization") == (
+            "Bearer test-bearer" if url.startswith(m.APIM + m.FUTOI) else None
+        )
+    summary = json.loads(capsys.readouterr().out)
+    assert summary["transport_mode"] == mode and summary["retries"] == 1
+    with capsys.disabled():
+        print(mode, summary["retries"])
+    if mode == "explicit_proxy":
+        for r in [
+            httpx.Response(200, content=RAW, headers={"Date": secret}),
+            httpx.Response(200, json={"echo": proxy}),
+            httpx.Response(200, content=b'{"echo":"fixture\\u002donly"}'),
+        ]:
+            get.side_effect = None
+            get.return_value = r
+            assert m.main(["--slot", "smoke"]) == 1
+            output = capsys.readouterr()
+            folder = Path(json.loads(output.out)["snapshot_dir"])
+            assert not list(folder.glob("*.gz"))
+            assert secret not in output.out + output.err
+        for f in tmp_path.rglob("*.json"):
+            assert secret not in f.read_text() and "test-bearer" not in f.read_text()
+
+
+def test_forward_private_errors(monkeypatch):
+    proxy = TEST_PROXY
+    monkeypatch.setenv("MOEX_HTTPS_PROXY", proxy)
+    factory = Mock(side_effect=ValueError(proxy))
+    monkeypatch.setattr(httpx, "Client", factory)
+    with pytest.raises(ValueError) as err:
+        m.opener(m.CA)
+    assert proxy not in str(err.value) and "fixture-only" not in str(err.value)
+    factory.side_effect = None
+    factory.return_value.get.side_effect = httpx.ProxyError(proxy)
+    with pytest.raises(ConnectionError) as err:
+        m.opener(m.CA).get(m.ISS, {})
+    assert "fixture-only" not in str(err.value) and err.value.__context__ is None
+
+
+@pytest.mark.parametrize(
+    "streams,expected", [("AA", 1), ("AB", 2), ("ABA", 2), ("?", None), ("A?", None)]
+)
+def test_stream_count(monkeypatch, streams, expected):
+    from scripts.collectors import download_algopack_eq_dev as eq
+
+    monkeypatch.setenv("MOEX_ALGOPACK_TOKEN", "test-bearer")
+    factory = Mock()
+    monkeypatch.setattr(httpx, "Client", factory)
+    pool = {"A": object(), "B": object()}
+    for client in (m.opener(m.CA), eq.API()):
+        for key in streams:
+            ext = {"network_stream": pool[key]} if key in pool else {}
+            factory.return_value.get.return_value = httpx.Response(200, json={}, extensions=ext)
+            if isinstance(client, eq.API):
+                client.page("obstats", "SBER", eq.START, eq.START, 0)
+            else:
+                client.get(m.ISS, {})
+        print(type(client).__name__, streams, client.connections)
+        assert client.connections == expected

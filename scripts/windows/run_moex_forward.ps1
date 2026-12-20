@@ -21,7 +21,16 @@ function Send-ForwardAlert {
 $code = 1
 $lock = $null
 $previousToken = $env:MOEX_ALGOPACK_TOKEN
+$previousProxy = $env:MOEX_HTTPS_PROXY
 try {
+    if ($null -eq $previousProxy) {
+        $configPath = Join-Path $env:LOCALAPPDATA 'ml-geek/live_env.json'
+        if (Test-Path -LiteralPath $configPath) {
+            try {
+                $env:MOEX_HTTPS_PROXY = (Get-Content -Raw -Encoding UTF8 -LiteralPath $configPath | ConvertFrom-Json).MOEX_HTTPS_PROXY
+            } catch { throw 'Invalid local MOEX configuration' }
+        }
+    }
     $lock = [IO.File]::Open((Join-Path $base 'forward.lock'),'OpenOrCreate','ReadWrite','None')
     $env:UV_PROJECT_ENVIRONMENT = Join-Path $root 'build/moex-venv'
     $credentialFile = Join-Path $env:LOCALAPPDATA 'ml-geek/MoexAlgoPackToken.xml'
@@ -48,6 +57,7 @@ try {
     }
 } catch { $code = 1 }
 finally {
+    $env:MOEX_HTTPS_PROXY = $previousProxy
     $env:MOEX_ALGOPACK_TOKEN = $previousToken
     if ($lock) { $lock.Dispose() }
 }

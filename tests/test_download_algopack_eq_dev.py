@@ -334,3 +334,83 @@ def test_whole_rubles(tmp_path):
     )
     restored = eq.read(path)
     assert restored.schema == df.schema and restored.equals(df)
+
+
+@pytest.mark.parametrize("mode", ["direct", "explicit_proxy"])
+def test_eq_route(monkeypatch, capsys, mode):
+    secret = "fixture-only"
+    proxy = "http://user:" + secret + "@127.0.0.1:3128"
+    monkeypatch.setenv("MOEX_HTTPS_PROXY", proxy if mode == "explicit_proxy" else "")
+    monkeypatch.setenv("MOEX_ALGOPACK_TOKEN", "test-bearer")
+    factory = Mock()
+    monkeypatch.setattr(httpx, "Client", factory)
+    get = factory.return_value.get
+    get.return_value = page([], 0)
+    eq.main(["--probe"])
+    out = capsys.readouterr()
+    assert json.loads(out.out)["transport_mode"] == mode
+    assert factory.call_args.kwargs["proxy"] == (proxy if mode == "explicit_proxy" else None)
+    assert secret not in out.out + out.err
+    print(mode, get.call_count)
+    if mode == "explicit_proxy":
+        with eq.API() as api:
+            for resp in [
+                httpx.Response(200, json={"echo": proxy}),
+                httpx.Response(200, json={"echo": secret}),
+                httpx.Response(200, headers={"Date": secret}),
+            ]:
+                get.return_value = resp
+                with pytest.raises(ValueError) as err:
+                    api.fetch(T, S, D, D)
+                assert secret not in str(err.value)
+        factory.side_effect = ValueError(proxy)
+        with pytest.raises(ValueError) as err:
+            eq.API()
+        assert secret not in str(err.value)
+
+
+@pytest.mark.parametrize("runner", ["run_moex_forward", "run_algopack_dev_backfill"])
+def test_proxy_runner(tmp_path, runner):
+    shell = shutil.which("powershell.exe") or shutil.which("pwsh")
+    assert shell
+    code = Path("scripts/windows/" + runner + ".ps1").read_text()
+    # Replace only the actual launcher, leaving the environment and finally intact.
+    if runner == "run_moex_forward":
+        code = code.replace("    $launcher =", "    $code=0; return\n    $launcher =")
+        marker = "    $code=0; return"
+        flags = "-Slot smoke"
+    else:
+        marker = "    $p = [Diagnostics.Process]::Start($info)"
+        flags = "-AllowMarketHours --build"
+    code = code.replace(
+        marker,
+        "    [IO.File]::WriteAllText((Join-Path $PWD 'seen'),[string]$env:MOEX_HTTPS_PROXY); return",
+    )
+    path = tmp_path / "scripts/windows/test.ps1"
+    path.parent.mkdir(parents=True)
+    path.write_text(code)
+    harness = tmp_path / "test.ps1"
+    harness.write_text(
+        r"""
+$env:LOCALAPPDATA=$PWD.Path
+New-Item -ItemType Directory ml-geek | Out-Null
+function Get-Command { [pscustomobject]@{Source='fake'} }
+'{"MOEX_HTTPS_PROXY":"local-fixture"}' | Set-Content ml-geek/live_env.json
+foreach($initial in $null,'override'){
+ $env:MOEX_HTTPS_PROXY=$initial
+ & ./scripts/windows/test.ps1 FLAGS
+ if($env:MOEX_HTTPS_PROXY -ne $initial){exit 7}
+ $actual=Get-Content seen -Raw
+ if($initial -and $actual -ne 'override'){exit 8}
+ if(!$initial -and $actual -ne 'local-fixture'){exit 9}
+}
+""".replace("FLAGS", flags)
+    )
+    result = subprocess.run(
+        [shell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(harness)],
+        cwd=tmp_path,
+        capture_output=True,
+    )
+    assert result.returncode == 0
+    assert b"local-fixture" not in result.stdout + result.stderr
+    print(runner, "loaded override restored")

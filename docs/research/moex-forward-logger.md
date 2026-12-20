@@ -6,12 +6,15 @@ updated: 2026-12-20
 
 # Снимки MOEX ISS и AlgoPack
 
+Windows-раннер берёт необязательный `MOEX_HTTPS_PROXY` из процесса, при отсутствии — из `%LOCALAPPDATA%\ml-geek\live_env.json`.
+В отчёте `transport_mode` равен `explicit_proxy` для CONNECT и `direct` при пустом значении.
+
 По будням МСК pre_open в 08:45, post_main в 18:55, post_evening в 23:55.
 Названия обозначают время опроса. Праздники не фильтруются, пропущенная задача
 может стартовать позже. Нужен вход пользователя в Windows и checkout со сборщиком.
 Установка из корня проекта через `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/windows/install_moex_forward_tasks.ps1`.
 Только `\MLGeekForward\`, отдельные окружение build/moex-venv, блокировка и логи
-logs/moex_forward. Задачи `\MLGeek\L2` не используются. ISS вызывается напрямую
+logs/moex_forward. Задачи `\MLGeek\L2` не используются. ISS вызывается
 с проверкой TLS и российским корнем. Для оповещения о сбое runner читает
 необязательные TELEGRAM_BOT_TOKEN и TELEGRAM_CHAT_ID из локального live_env.json.
 
