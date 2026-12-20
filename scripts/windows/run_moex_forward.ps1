@@ -20,13 +20,22 @@ function Send-ForwardAlert {
 }
 $code = 1
 $lock = $null
+$previousToken = $env:MOEX_ALGOPACK_TOKEN
 try {
     $lock = [IO.File]::Open((Join-Path $base 'forward.lock'),'OpenOrCreate','ReadWrite','None')
     $env:UV_PROJECT_ENVIRONMENT = Join-Path $root 'build/moex-venv'
+    $credentialFile = Join-Path $env:LOCALAPPDATA 'ml-geek/MoexAlgoPackToken.xml'
+    if ([string]::IsNullOrWhiteSpace($previousToken) -and (Test-Path -LiteralPath $credentialFile)) {
+        $secret = (Import-Clixml -LiteralPath $credentialFile).Password
+        $env:MOEX_ALGOPACK_TOKEN = [Net.NetworkCredential]::new('', $secret).Password
+        if ([string]::IsNullOrWhiteSpace($env:MOEX_ALGOPACK_TOKEN)) { throw 'Invalid MOEX credential' }
+    }
     $launcher = (Get-Command py.exe).Source
     $arguments = "-3.13 -m uv run --locked python -m trading_model.live.collect_moex_forward --slot $Slot"
     $stdout = Join-Path $dir "$Slot-$PID.out"
     $p = Start-Process -FilePath $launcher -ArgumentList $arguments -WorkingDirectory $root -WindowStyle Hidden -PassThru -RedirectStandardOutput $stdout
+    # Windows PowerShell needs an open handle to retain ExitCode after waiting.
+    $null = $p.Handle
     if ($p.WaitForExit($MaxRuntimeMin * 60000)) {
         $p.WaitForExit()
         $code = $p.ExitCode
@@ -39,6 +48,7 @@ try {
     }
 } catch { $code = 1 }
 finally {
+    $env:MOEX_ALGOPACK_TOKEN = $previousToken
     if ($lock) { $lock.Dispose() }
 }
 Add-Content -Encoding UTF8 -LiteralPath $log -Value "$(Get-Date -Format o) exit=$code"
