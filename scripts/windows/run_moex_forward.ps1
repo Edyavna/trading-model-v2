@@ -34,6 +34,8 @@ try {
     $arguments = "-3.13 -m uv run --locked python -m trading_model.live.collect_moex_forward --slot $Slot"
     $stdout = Join-Path $dir "$Slot-$PID.out"
     $p = Start-Process -FilePath $launcher -ArgumentList $arguments -WorkingDirectory $root -WindowStyle Hidden -PassThru -RedirectStandardOutput $stdout
+    # Windows PowerShell needs an open handle to retain ExitCode after waiting.
+    $null = $p.Handle
     if ($p.WaitForExit($MaxRuntimeMin * 60000)) {
         $p.WaitForExit()
         $code = $p.ExitCode

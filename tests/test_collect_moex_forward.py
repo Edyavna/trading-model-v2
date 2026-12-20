@@ -372,3 +372,45 @@ def test_lag_boundaries(session, trade, expected):
     lag = m.highlights(data, session)["MX"]["lag_calendar_days"]
     print(session, trade, lag)
     assert lag == expected
+
+
+def test_real_exit_code(tmp_path):
+    import shutil
+    import subprocess
+    import sys
+
+    shell = shutil.which("powershell.exe") or shutil.which("pwsh")
+    runner = tmp_path / "scripts/windows/run_moex_forward.ps1"
+    runner.parent.mkdir(parents=True)
+    shutil.copyfile(m.ROOT / "scripts/windows/run_moex_forward.ps1", runner)
+    harness = tmp_path / "exit.ps1"
+    harness.write_text(r"""
+param($python, $expected)
+$env:LOCALAPPDATA=$PWD.Path
+function Get-Command { [pscustomobject]@{Source='fake'} }
+function Start-Process {
+    param($FilePath,$ArgumentList,$WorkingDirectory,$WindowStyle,[switch]$PassThru,$RedirectStandardOutput)
+    $arguments = '-c "import time,sys;time.sleep(0.3);sys.exit(' + $expected + ')"'
+    Microsoft.PowerShell.Management\Start-Process -FilePath $python -ArgumentList $arguments -PassThru -RedirectStandardOutput $RedirectStandardOutput -NoNewWindow
+}
+& ./scripts/windows/run_moex_forward.ps1 -Slot smoke
+exit $LASTEXITCODE
+""")
+    for code in (0, 7):
+        result = subprocess.run(
+            [
+                shell,
+                "-NoProfile",
+                "-NonInteractive",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                str(harness),
+                sys.executable,
+                str(code),
+            ],
+            cwd=tmp_path,
+            check=False,
+        )
+        print("child", code, "runner", result.returncode)
+        assert result.returncode == code
