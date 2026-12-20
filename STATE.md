@@ -6,6 +6,7 @@ updated: 2026-12-20
 
 # Состояние ML Geek v2
 
+[AlgoPack EQ за Dev](docs/research/algopack-eq-dev-collector.md) — сборщик, полная выгрузка не запускалась.
 [Снимки MOEX ISS и авторизация AlgoPack](docs/research/moex-forward-logger.md)
 
 ## Текущая цель
