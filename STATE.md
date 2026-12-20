@@ -6,7 +6,7 @@ updated: 2026-12-20
 
 # Состояние ML Geek v2
 
-[Снимки MOEX ISS](docs/research/moex-forward-logger.md)
+[Снимки MOEX ISS и авторизация AlgoPack](docs/research/moex-forward-logger.md)
 
 ## Текущая цель
 

@@ -1,9 +1,10 @@
-"""Direct public ISS snapshots. No trading or broker dependencies."""
+"""Direct ISS snapshots. No trading or broker dependencies."""
 
 import argparse
 import gzip
 import hashlib
 import json
+import os
 import ssl
 import time
 from datetime import UTC, date, datetime
@@ -17,6 +18,7 @@ from zoneinfo import ZoneInfo
 ROOT = Path(__file__).resolve().parents[3]
 CA = ROOT / "configs/Russian_Trusted_Root_CA.cer"
 ISS = "https://iss.moex.com/iss/"
+APIM = "https://apim.moex.com/iss/"
 FUTOI = "analyticalproducts/futoi/securities"
 TICKERS = ("MX", "IMOEXF", "Si", "USDRUBF", "CR", "CNYRUBF", "BR", "GD", "NG", "SR", "GZ", "LK")
 MARKETS = {
@@ -78,11 +80,15 @@ def save(path, obj):
     atomic(path, json.dumps(obj, ensure_ascii=False, indent=2).encode())
 
 
-def fetch(client, d):
+def fetch(client, d, token):
+    target = d["url"]
+    if token and target.startswith(APIM + FUTOI):
+        target = request.Request(target)
+        target.add_unredirected_header("Authorization", "Bearer " + token)
     for attempt in range(3):
         d.update(http_status=None, server_date_header=None, received_at_utc=None)
         try:
-            with client.open(d["url"], timeout=25) as r:
+            with client.open(target, timeout=25) as r:
                 d.update(http_status=r.status, server_date_header=r.headers.get("Date"))
                 raw = r.read()
                 d["received_at_utc"] = now()
@@ -103,7 +109,7 @@ def fetch(client, d):
     raise RuntimeError
 
 
-def highlights(data):
+def highlights(data, day=None):
     def rows(name, table=None):
         for key, t in data.get(name, {}).items():
             if table is None or key.lower() == table:
@@ -113,6 +119,12 @@ def highlights(data):
     mx = [r for r in rows("futoi_all_latest") if r.get("ticker") == "MX"]
     groups = {str(r.get("clgroup")).upper(): r.get("pos") for r in mx}
     info = {k: (mx[0].get(k) if mx else None) for k in ("tradedate", "tradetime", "systime")}
+    try:
+        info["lag_calendar_days"] = (
+            date.fromisoformat(day) - date.fromisoformat(info["tradedate"])
+        ).days
+    except (ValueError, TypeError):
+        info["lag_calendar_days"] = None
     info.update(
         groups_count=len(groups) if data.get("futoi_all_latest") else None,
         yur_pos=groups.get("YUR"),
@@ -138,7 +150,9 @@ def highlights(data):
     return result
 
 
-def collect(client, folder, name, url):
+def collect(client, folder, name, url, token):
+    if token and (name == "futoi_all_latest" or name.startswith("futoi_intraday/")):
+        url = APIM + url.removeprefix(ISS)
     d = dict(
         url=url,
         file=None,
@@ -152,11 +166,16 @@ def collect(client, folder, name, url):
         error=None,
     )
     try:
-        raw = fetch(client, d)
+        raw = fetch(client, d, token)
+        if token and (token.encode() in raw or token in str(d["server_date_header"])):
+            d["server_date_header"] = None
+            raise ValueError("credential echo")
+        obj = json.loads(raw.decode("utf-8-sig"))
+        if token and token in json.dumps(obj, ensure_ascii=False):
+            raise ValueError("encoded credential echo")
         file = name + ".json.gz"
         atomic(folder / file, gzip.compress(raw, mtime=0))
         d.update(file=file, raw_bytes=len(raw), sha256=hashlib.sha256(raw).hexdigest())
-        obj = json.loads(raw.decode("utf-8-sig"))
         if not isinstance(obj, dict) or not obj:
             raise ValueError("missing tables")
         for key, t in obj.items():
@@ -170,8 +189,13 @@ def collect(client, folder, name, url):
                 raise ValueError("invalid table")
             d["tables"][key] = len(rows)
         d["row_count"] = sum(n for key, n in d["tables"].items() if not key.endswith(".cursor"))
+        if any("ERROR_MESSAGE" in t["columns"] for t in obj.values()):
+            d["error"] = "MoexApiError"
+            return d, {}
         return d, obj
     except Exception as exc:
+        if token and token in str(d["server_date_header"]):
+            d["server_date_header"] = None
         d["error"] = type(exc).__name__
         return d, {}
 
@@ -202,9 +226,10 @@ def main(argv=None):
     except (OSError, ValueError, AttributeError):
         last = None
     client = opener(args.ca_file)
+    token = os.environ.get("MOEX_ALGOPACK_TOKEN", "").strip()
     datasets, objects = {}, {}
     for name, url in endpoints(day, args.include_intraday or slot == "post_evening"):
-        datasets[name], objects[name] = collect(client, folder, name, url)
+        datasets[name], objects[name] = collect(client, folder, name, url, token)
     errors = sum(d["error"] is not None for d in datasets.values())
     summary = dict(
         rows_written=sum(d["row_count"] for d in datasets.values()),
@@ -223,7 +248,8 @@ def main(argv=None):
             finished_at_utc=finished,
             host_tz=start.astimezone().tzname(),
             datasets=datasets,
-            highlights=highlights(objects),
+            highlights=highlights(objects, day),
+            futoi_source="algopack_apim" if token else "iss_public",
         ),
     )
     save(

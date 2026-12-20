@@ -4,7 +4,7 @@ date_kind: created
 updated: 2026-12-20
 ---
 
-# Публичные снимки MOEX ISS
+# Снимки MOEX ISS и AlgoPack
 
 По будням МСК pre_open в 08:45, post_main в 18:55, post_evening в 23:55.
 Названия обозначают время опроса. Праздники не фильтруются, пропущенная задача
@@ -32,3 +32,20 @@ received_at_utc после чтения, SHA-256 распакованных ба
 котировки (null при отсутствии значения, ключ отсутствует без строки).
 health_status-<slot>.json сохраняет последний успех при частичном сбое.
 Код 1 означает ошибку. Торговых решений нет.
+
+## Доступ к FUTOI
+
+В Windows выполните `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/windows/save_moex_algopack_token.ps1`
+и введите ключ в скрытом приглашении. Export-Clixml сохраняет PSCredential с DPAPI
+в `%LOCALAPPDATA%\ml-geek\MoexAlgoPackToken.xml`. Для чтения нужны тот же пользователь и компьютер.
+Запуск `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/windows/run_moex_forward.ps1 -Slot smoke`
+использует непустую MOEX_ALGOPACK_TOKEN процесса или читает XML, затем восстанавливает переменную.
+Прямой Python-запуск читает только переменную, отбрасывая пробелы по краям.
+
+С ключом последние позиции и ленты FUTOI идут на https://apim.moex.com/iss/
+с Bearer без перенаправлений. В meta.json futoi_source равен algopack_apim.
+Остальные шесть запросов остаются публичными. Без ключа все запросы публичные
+(iss_public), возможна задержка. При отказе APIM публичного повтора нет.
+Колонка ERROR_MESSAGE означает MoexApiError даже при HTTP 200.
+В highlights.MX поле lag_calendar_days равно разности session_date_msk и tradedate
+в календарных днях, при неизвестной дате равно null. Это не число торговых сессий.

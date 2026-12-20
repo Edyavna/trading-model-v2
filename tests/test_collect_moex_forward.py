@@ -35,6 +35,11 @@ RAW = json.dumps(
 ).encode()
 
 
+@pytest.fixture(autouse=True)
+def clean_env(monkeypatch):
+    monkeypatch.delenv("MOEX_ALGOPACK_TOKEN", raising=False)
+
+
 def test_tls(monkeypatch):
     proxy = Mock(wraps=m.request.ProxyHandler)
     monkeypatch.setattr(m.request, "ProxyHandler", proxy)
@@ -92,7 +97,13 @@ def test_inputs(tmp_path, monkeypatch, capsys):
     assert datetime.fromisoformat(d["received_at_utc"]).tzinfo
     assert a["highlights"] == {
         "MX": dict(
-            tradedate="d", tradetime="t", systime="s", groups_count=2, yur_pos=4, fiz_pos=-4
+            tradedate="d",
+            tradetime="t",
+            systime="s",
+            lag_calendar_days=None,
+            groups_count=2,
+            yur_pos=4,
+            fiz_pos=-4,
         ),
         "forts_rfud": 1,
         "RUSFAR": 1,
@@ -174,11 +185,25 @@ def test_runner(tmp_path):
     runner = tmp_path / "scripts/windows/run_moex_forward.ps1"
     runner.parent.mkdir(parents=True)
     shutil.copyfile(m.ROOT / "scripts/windows/run_moex_forward.ps1", runner)
+    helper = "save_moex_algopack_token.ps1"
+    shutil.copyfile(m.ROOT / "scripts/windows" / helper, runner.parent / helper)
     harness = r"""
     $env:LOCALAPPDATA=$PWD.Path
+    $env:MOEX_ALGOPACK_TOKEN=$null
+    if ($env:OS -eq 'Windows_NT') {
+        & ./scripts/windows/save_moex_algopack_token.ps1 -SecureToken ([Net.NetworkCredential]::new('', 'synthetic-only').SecurePassword)
+    } else {
+        New-Item -ItemType Directory ml-geek -Force | Out-Null
+        New-Item -ItemType File ml-geek/MoexAlgoPackToken.xml -Force | Out-Null
+        function Import-Clixml { [pscredential]::new('test',([Net.NetworkCredential]::new('', 'synthetic-only').SecurePassword)) }
+    }
+    if (Test-Path wait.txt) { $env:MOEX_ALGOPACK_TOKEN='override-only' }
+    $before=$env:MOEX_ALGOPACK_TOKEN
     function Get-Command { [pscustomobject]@{Source='fake'} }
     function Start-Process {
         param($FilePath,$ArgumentList,$WorkingDirectory,$WindowStyle,[switch]$PassThru,$RedirectStandardOutput)
+        $expected=if ($before) { $before } else { 'synthetic-only' }
+        if ($env:MOEX_ALGOPACK_TOKEN -ne $expected) { throw 'missing child credential' }
         Set-Content -LiteralPath $RedirectStandardOutput -Value $ArgumentList
         $obj=[pscustomobject]@{ExitCode=0;Id=0}
         Add-Member -InputObject $obj -MemberType ScriptMethod -Name WaitForExit -Value {
@@ -191,6 +216,7 @@ def test_runner(tmp_path):
     }
     function taskkill.exe { Set-Content -LiteralPath timeout.txt -Value simulated }
     & ./scripts/windows/run_moex_forward.ps1 -Slot post_main
+    if ($before -ne $env:MOEX_ALGOPACK_TOKEN) { exit 91 }
     exit $LASTEXITCODE
     """
     for option, ms, code in [("", 900000, 0), (" -MaxRuntimeMin 2", 120000, 124)]:
@@ -214,6 +240,7 @@ def test_runner(tmp_path):
         assert (wait, result.returncode) == (ms, code)
         assert (tmp_path / "timeout.txt").exists() == (code == 124)
     log = next(tmp_path.glob("logs/moex_forward/*/post_main.log")).read_text(encoding="utf-8-sig")
+    assert "synthetic-only" not in log and "override-only" not in log
     assert "--slot post_main" in log and "exit=124" in log
 
 
@@ -226,3 +253,122 @@ def test_missing_tables():
         summary = m.highlights({"forts_rfud": table})
         assert summary["forts_rfud"] == expected
         assert summary["MX"]["groups_count"] is None
+
+
+@pytest.mark.parametrize(
+    "value,source",
+    [(None, "iss_public"), ("  ", "iss_public"), ("  mock-credential  ", "algopack_apim")],
+)
+def test_auth(tmp_path, monkeypatch, capsys, value, source):
+    monkeypatch.setattr(m, "ROOT", tmp_path)
+    if value is not None:
+        monkeypatch.setenv("MOEX_ALGOPACK_TOKEN", value)
+    calls = []
+
+    def get(req, timeout):
+        url = req if isinstance(req, str) else req.full_url
+        calls.append((url, None if isinstance(req, str) else req.get_header("Authorization")))
+        r = io.BytesIO(RAW.replace(b'"d"', b'"2026-12-18"'))
+        r.status = 200
+        r.headers = {}
+        return r
+
+    client = Mock()
+    client.open.side_effect = get
+    monkeypatch.setattr(m, "opener", lambda ca: client)
+    assert m.main(["--slot", "smoke", "--include-intraday", "--date", "2026-12-20"]) == 0
+    captured = capsys.readouterr()
+    assert "mock-credential" not in captured.out + captured.err
+    p = Path(json.loads(captured.out)["snapshot_dir"])
+    meta = json.loads((p / "meta.json").read_bytes())
+    assert meta["futoi_source"] == source
+    assert meta["highlights"]["MX"]["lag_calendar_days"] == 2
+    assert len(calls) == 19
+    auth = 0
+    for url, header in calls:
+        if source == "algopack_apim" and "/futoi/" in url:
+            assert url.startswith("https://apim.moex.com/iss/analyticalproducts/futoi/securities")
+            assert header == "Bearer mock-credential"
+            auth += 1
+        else:
+            assert url.startswith("https://iss.moex.com/iss/") and header is None
+    assert auth == (13 if source == "algopack_apim" else 0)
+    for file in (p / "meta.json", p.parents[2] / "health_status-smoke.json"):
+        assert b"mock-credential" not in file.read_bytes()
+    print(source, auth, len(calls) - auth)
+
+
+def test_error_table(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(m, "ROOT", tmp_path)
+    bad = b'{"ok":{"columns":[],"data":[]},"problem":{"columns":["ERROR_MESSAGE"],"data":[["denied"]]}}'
+
+    def get(url, timeout):
+        r = io.BytesIO(bad if "latest" in url else RAW)
+        r.status = 200
+        r.headers = {}
+        return r
+
+    client = Mock()
+    client.open.side_effect = get
+    monkeypatch.setattr(m, "opener", lambda ca: client)
+    assert m.main(["--slot", "pre_open"]) == 1
+    p = Path(json.loads(capsys.readouterr().out)["snapshot_dir"])
+    meta = json.loads((p / "meta.json").read_bytes())
+    d = meta["datasets"]["futoi_all_latest"]
+    assert meta["errors_count"] == 1 and d["error"] == "MoexApiError"
+    assert (
+        d["tables"] == {"ok": 0, "problem": 1}
+        and gzip.decompress((p / d["file"]).read_bytes()) == bad
+    )
+    assert meta["highlights"]["MX"]["lag_calendar_days"] is None
+
+
+def test_echo(tmp_path):
+    r = io.BytesIO(b"synthetic-reflection")
+    r.status = 200
+    r.headers = {"Date": "synthetic-reflection"}
+    client = Mock()
+    client.open.return_value = r
+    d, obj = m.collect(
+        client, tmp_path, "futoi_all_latest", m.ISS + m.FUTOI + ".json", "synthetic-reflection"
+    )
+    assert d["error"] and not obj and "synthetic-reflection" not in json.dumps(d)
+    assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        rb'{"synthetic\u002dreflection":{"columns":[],"data":[]}}',
+        rb'{"futoi":{"columns":["ticker"],"data":[["synthetic\u002dreflection"]]}}',
+    ],
+)
+def test_escaped_echo(tmp_path, body):
+    r = io.BytesIO(body)
+    r.status = 200
+    r.headers = {}
+    client = Mock()
+    client.open.return_value = r
+    d, obj = m.collect(
+        client, tmp_path, "futoi_all_latest", m.ISS + m.FUTOI + ".json", "synthetic-reflection"
+    )
+    assert d["error"] and not obj and "synthetic-reflection" not in json.dumps(d)
+    assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize(
+    "session,trade,expected",
+    [
+        ("2026-12-20", "2026-12-20", 0),
+        ("2026-12-20", "2026-12-21", -1),
+        ("2027-01-01", "2026-12-31", 1),
+        ("2024-03-01", "2024-02-28", 2),
+    ],
+)
+def test_lag_boundaries(session, trade, expected):
+    data = {
+        "futoi_all_latest": {"futoi": {"columns": ["ticker", "tradedate"], "data": [["MX", trade]]}}
+    }
+    lag = m.highlights(data, session)["MX"]["lag_calendar_days"]
+    print(session, trade, lag)
+    assert lag == expected
