@@ -253,5 +253,14 @@
         "evaluated": true
       }
     }
+  },
+  {
+    "run_id": "h032-20261220-dev",
+    "results": {
+      "H-032": {
+        "status": "diagnostic_fail",
+        "evaluated": true
+      }
+    }
   }
 ]

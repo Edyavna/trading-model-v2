@@ -78,4 +78,4 @@ CI проверяет SHA вершины PR относительно базов�
 
 [H-031](docs/research/h031-futoi-mx-stage2-protocol.md) — Stage 2 MX, 1 попытка, `inconclusive`. Оба основных ДИ включают ноль.
 
-[H-032](experiments/hypotheses/H-032.md) — предрегистрация Stage 1 для пар обычных акций и префов, 0 попыток.
+[H-032](docs/research/h032-ord-pref-pairs-protocol.md#результаты) — Stage 1, 1 попытка, `diagnostic_fail`. Rank IC 0,04741, ДИ включает ноль. Торгового допуска нет.
