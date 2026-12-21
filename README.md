@@ -6,6 +6,8 @@ updated: 2026-12-21
 
 # ML Geek v2
 
+[H-041–H-044](docs/research/h041-h044-cross-asset-sector-div-protocol.md) — Stage 1, предрегистрация, 0 попыток.
+
 [H-037–H-040](docs/research/h037-h040-short-horizon-futoi-protocol.md#результаты) — Stage 1, `sh-20261221-dev`, 4 из 4 `diagnostic_fail`. Торгового допуска нет.
 
 [H-033–H-036](docs/research/h033-h036-macro-algopack-protocol.md#результаты) — Stage 1, `ma-20261221-dev`, 4 из 4 `diagnostic_fail`. Торгового допуска нет.
