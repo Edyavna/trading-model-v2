@@ -6,6 +6,8 @@ updated: 2026-12-21
 
 # ML Geek v2
 
+[H-033–H-036](docs/research/h033-h036-macro-algopack-protocol.md) — Stage 1, предрегистрация, 0 попыток.
+
 [Дневные данные AlgoPack EQ за Dev и аудит покрытия](docs/research/algopack-eq-dev-collector.md)
 
 [Снимки MOEX ISS и AlgoPack через AlpineProxy](docs/research/moex-forward-logger.md)

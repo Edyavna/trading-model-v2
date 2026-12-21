@@ -6,6 +6,8 @@ updated: 2026-12-21
 
 # Состояние ML Geek v2
 
+[H-033–H-036](docs/research/h033-h036-macro-algopack-protocol.md) — Stage 1, предрегистрация, 0 попыток.
+
 [AlgoPack EQ за Dev](docs/research/algopack-eq-dev-collector.md) — обе витрины собраны, 36 498/36 498 активных пар PIT по точному коду. Время публикации не подтверждено.
 [Снимки MOEX ISS и AlgoPack через AlpineProxy](docs/research/moex-forward-logger.md)
 
