@@ -6,7 +6,7 @@ updated: 2026-12-21
 
 # ML Geek v2
 
-[H-033–H-036](docs/research/h033-h036-macro-algopack-protocol.md) — Stage 1, предрегистрация, 0 попыток.
+[H-033–H-036](docs/research/h033-h036-macro-algopack-protocol.md#результаты) — Stage 1, `ma-20261221-dev`, 4 из 4 `diagnostic_fail`. Торгового допуска нет.
 
 [Дневные данные AlgoPack EQ за Dev и аудит покрытия](docs/research/algopack-eq-dev-collector.md)
 

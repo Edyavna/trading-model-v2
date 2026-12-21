@@ -1,12 +1,12 @@
 ---
 date: 2026-12-13
 date_kind: cataloged
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 
 # Последний статус гипотез
 
-Прогонов: 16. N_trials: 42.
+Прогонов: 17. N_trials: 46.
 
 | Гипотеза | Статус | Прогон |
 | --- | --- | --- |
@@ -37,3 +37,7 @@ updated: 2026-12-20
 | H-030 | `diagnostic_fail` | `fc-20261220-batch1` |
 | H-031 | `inconclusive` | `h031-20261220-dev` |
 | H-032 | `diagnostic_fail` | `h032-20261220-dev` |
+| H-033 | `diagnostic_fail` | `ma-20261221-dev` |
+| H-034 | `diagnostic_fail` | `ma-20261221-dev` |
+| H-035 | `diagnostic_fail` | `ma-20261221-dev` |
+| H-036 | `diagnostic_fail` | `ma-20261221-dev` |
