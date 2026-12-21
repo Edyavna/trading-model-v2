@@ -1,4 +1,5 @@
 """Inventory reproducible development data and report current archived coverage."""
+import argparse
 import hashlib
 import json
 
@@ -18,6 +19,8 @@ DAILY = {**dict.fromkeys(("stocks_daily", "universe_pit", "indices_daily", "risk
                           "sector_membership"), (ISS,)),
          **dict.fromkeys(("forts_daily", "forts_contracts", "commodities_rub_daily"), FORTS),
          **dict.fromkeys(("stocks_daily_adjusted", "dividends_reconciled", "dividends_unresolved"), ACTIONS),
+         "algopack_tradestats_daily": ("download_algopack_eq_dev.py --backfill", "download_algopack_eq_dev.py --build"),
+         "algopack_obstats_daily": ("download_algopack_eq_dev.py --backfill", "download_algopack_eq_dev.py --build"),
          "futoi_daily": ("download_futoi_daily.py",),
          "lqdt_daily": ("download_lqdt_daily.py --ca-file <MOEX_CA>",),
          "dividends": (ACTIONS[0],),
@@ -90,9 +93,33 @@ def write_json(path, payload):
     pending.replace(path)
 
 
-def main():
+def register_daily_eq():
+    target = OUT.parent / "manifest.json"
+    previous = json.loads(target.read_bytes())
+    updates = {}
+    for name in ("algopack_tradestats_daily", "algopack_obstats_daily"):
+        path = OUT / f"{name}.parquet"
+        if path.is_symlink() or path.is_junction():
+            raise ValueError(f"Unexpected linked file: {path}")
+        with path.open("rb") as file:
+            sha = hashlib.file_digest(file, "sha256").hexdigest()
+        relative = path.relative_to(ROOT).as_posix()
+        updates[relative] = dict(
+            path=relative, sha256=sha, kind="daily_or_reference",
+            rows=pq.ParquetFile(path).metadata.num_rows,
+            commands=[f"uv run --locked python scripts/collectors/{cmd}" for cmd in DAILY[name]],
+        )
+    previous["files"] = [f for f in previous["files"] if f["path"] not in updates]
+    previous["files"].extend(updates.values())
+    write_json(target, previous)
+    print(f"Manifest: {len(previous['files'])} files")
+
+
+def main(*, register_algopack_eq=False):
     if OUT.is_symlink() or OUT.is_junction() or OUT.parent.is_symlink() or OUT.parent.is_junction():
         raise ValueError("Linked data roots are not supported")
+    if register_algopack_eq:
+        return register_daily_eq()
     pit, daily = universe()
     expected = daily.select("secid", pl.col("tradedate").cast(pl.String).alias("day")).with_columns(
         pl.col("day").str.slice(0, 4).alias("year")).group_by(["secid", "year"]).agg(pl.col("day"))
@@ -166,4 +193,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--register-algopack-eq", action="store_true",
+                        help="Register just the EQ daily pair without price analysis")
+    main(register_algopack_eq=parser.parse_args().register_algopack_eq)

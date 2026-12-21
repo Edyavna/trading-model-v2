@@ -1,12 +1,12 @@
 ---
 date: 2026-12-10
 date_kind: created
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 
 # ML Geek v2
 
-[Дневные данные AlgoPack EQ за Dev](docs/research/algopack-eq-dev-collector.md)
+[Дневные данные AlgoPack EQ за Dev и аудит покрытия](docs/research/algopack-eq-dev-collector.md)
 
 [Снимки MOEX ISS и AlgoPack через AlpineProxy](docs/research/moex-forward-logger.md)
 

@@ -4076,6 +4076,26 @@
       "commands": [
         "uv run --locked python scripts/collectors/download_algopack.py --date 2025-09-15 --future Si --public-futoi --ca-file <MOEX_CA>"
       ]
+    },
+    {
+      "path": "data/processed/algopack_tradestats_daily.parquet",
+      "sha256": "e55959dcf6f5bde6cab4c00b328892c247761998f2667d6999adc6138e93cd2d",
+      "kind": "daily_or_reference",
+      "rows": 43037,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_algopack_eq_dev.py --backfill",
+        "uv run --locked python scripts/collectors/download_algopack_eq_dev.py --build"
+      ]
+    },
+    {
+      "path": "data/processed/algopack_obstats_daily.parquet",
+      "sha256": "581dafa94d58af15e0dbb98c5d54f9881cac2da3c9dd74e2cf2330cda63ae9ce",
+      "kind": "daily_or_reference",
+      "rows": 43037,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_algopack_eq_dev.py --backfill",
+        "uv run --locked python scripts/collectors/download_algopack_eq_dev.py --build"
+      ]
     }
   ]
 }

@@ -1,12 +1,12 @@
 ---
 date: 2026-12-10
 date_kind: created
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 
 # Состояние ML Geek v2
 
-[AlgoPack EQ за Dev](docs/research/algopack-eq-dev-collector.md) — сборщик, полная выгрузка не запускалась.
+[AlgoPack EQ за Dev](docs/research/algopack-eq-dev-collector.md) — обе витрины собраны, 36 498/36 498 активных пар PIT по точному коду. Время публикации не подтверждено.
 [Снимки MOEX ISS и AlgoPack через AlpineProxy](docs/research/moex-forward-logger.md)
 
 ## Текущая цель
