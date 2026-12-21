@@ -414,3 +414,45 @@ foreach($initial in $null,'override'){
     assert result.returncode == 0
     assert b"local-fixture" not in result.stdout + result.stderr
     print(runner, "loaded override restored")
+
+
+def test_algopack_manifest(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(Path("scripts/collectors").resolve()))
+    import build_data_manifest as manifest
+
+    out = tmp_path / "data/processed"
+    out.mkdir(parents=True)
+    monkeypatch.setattr(manifest, "ROOT", tmp_path)
+    monkeypatch.setattr(manifest, "OUT", out)
+
+    def forbidden(*args):
+        raise AssertionError("Price analysis is outside the inventory")
+
+    monkeypatch.setattr(manifest, "universe", forbidden)
+    monkeypatch.setattr(manifest, "gaps", forbidden)
+    report = out / "archive_quality_report.json"
+    report.write_bytes(b"untouched")
+    commands = ("download_algopack_eq_dev.py --backfill", "download_algopack_eq_dev.py --build")
+    names = ["algopack_tradestats_daily", "algopack_obstats_daily"]
+    base = {"path": "data/processed/old.parquet", "kind": "daily_or_reference", "rows": 7}
+    target = out.parent / "manifest.json"
+    target.write_text(json.dumps({"version": 1, "files": [base]}))
+    sample = out / "algopack/tradestats/2024-10-15-SBER.parquet"
+    sample.parent.mkdir(parents=True)
+    pl.DataFrame({"n": [1]}).write_parquet(sample)
+    with pytest.raises(FileNotFoundError):
+        manifest.main(register_algopack_eq=True)
+    assert json.loads(target.read_bytes())["files"] == [base]
+    for size in (1, 2):
+        for name in names:
+            assert manifest.DAILY[name] == commands
+            pl.DataFrame({"n": range(size)}).write_parquet(out / f"{name}.parquet")
+        manifest.main(register_algopack_eq=True)
+        files = json.loads(target.read_bytes())["files"]
+        assert len(files) == 3 and files[0] == base
+        for name in names:
+            entry, = (r for r in files if r["path"] == f"data/processed/{name}.parquet")
+            print(name, entry["rows"], len(files))
+            assert entry["commands"] == [f"uv run --locked python scripts/collectors/{c}" for c in commands]
+            assert entry["rows"] == size and entry["sha256"] == eq.digest(out / f"{name}.parquet")
+        assert report.read_bytes() == b"untouched"
