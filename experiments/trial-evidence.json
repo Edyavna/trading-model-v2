@@ -262,5 +262,26 @@
         "evaluated": true
       }
     }
+  },
+  {
+    "run_id": "ma-20261221-dev",
+    "results": {
+      "H-033": {
+        "status": "diagnostic_fail",
+        "evaluated": true
+      },
+      "H-034": {
+        "status": "diagnostic_fail",
+        "evaluated": true
+      },
+      "H-035": {
+        "status": "diagnostic_fail",
+        "evaluated": true
+      },
+      "H-036": {
+        "status": "diagnostic_fail",
+        "evaluated": true
+      }
+    }
   }
 ]

@@ -6,7 +6,7 @@ updated: 2026-12-21
 
 # Состояние ML Geek v2
 
-[H-033–H-036](docs/research/h033-h036-macro-algopack-protocol.md) — Stage 1, предрегистрация, 0 попыток.
+[H-033–H-036](docs/research/h033-h036-macro-algopack-protocol.md#результаты) — Stage 1, `ma-20261221-dev`, 4 из 4 `diagnostic_fail`. Торгового допуска нет.
 
 [AlgoPack EQ за Dev](docs/research/algopack-eq-dev-collector.md) — обе витрины собраны, 36 498/36 498 активных пар PIT по точному коду. Время публикации не подтверждено.
 [Снимки MOEX ISS и AlgoPack через AlpineProxy](docs/research/moex-forward-logger.md)
@@ -38,7 +38,7 @@ updated: 2026-12-21
 <!-- registry:start -->
 ## Реестр экспериментов
 
-Прогонов: 16. `N_trials=42`.
+Прогонов: 17. `N_trials=46`.
 <!-- registry:end -->
 
 [H-027](docs/research/h027-regime-lqdt-protocol.md#результаты) — `stop`. Base 44,54% против 32,31% у акций и 51,29% у LQDT. Одна попытка.
