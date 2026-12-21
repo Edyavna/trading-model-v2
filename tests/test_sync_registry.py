@@ -59,3 +59,16 @@ def test_single_report(tmp_path):
         else:
             with pytest.raises(ValueError, match="Trial evidence differs"):
                 snapshot(tmp_path)
+
+
+def test_leaderboard_keeps_later_header_date_only(tmp_path):
+    folder = tmp_path / "experiments"
+    folder.mkdir()
+    (tmp_path / "STATE.md").write_text("# State\n", encoding="utf-8")
+    page = folder / "LEADERBOARD.md"
+    sync(tmp_path)
+    expected = page.read_text(encoding="utf-8").replace("updated: 2026-12-13", "updated: 2026-12-22")
+    assert "updated: 2026-12-22" in expected
+    page.write_text(expected + "updated: 2027-01-01\n", encoding="utf-8")
+    sync(tmp_path)
+    assert page.read_text(encoding="utf-8") == expected

@@ -1,12 +1,12 @@
 ---
 date: 2026-12-10
 date_kind: created
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 # ML Geek v2
 
-[H-041–H-044](docs/research/h041-h044-cross-asset-sector-div-protocol.md) — Stage 1, предрегистрация, 0 попыток.
+[H-041–H-044](docs/research/h041-h044-cross-asset-sector-div-protocol.md#результаты) — Stage 1, `ca-20261221-dev`, 4/4 `diagnostic_fail`, без допуска.
 
 [H-037–H-040](docs/research/h037-h040-short-horizon-futoi-protocol.md#результаты) — Stage 1, `sh-20261221-dev`, 4 из 4 `diagnostic_fail`. Торгового допуска нет.
 
