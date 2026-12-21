@@ -283,5 +283,26 @@
         "evaluated": true
       }
     }
+  },
+  {
+    "run_id": "sh-20261221-dev",
+    "results": {
+      "H-037": {
+        "status": "diagnostic_fail",
+        "evaluated": true
+      },
+      "H-038": {
+        "status": "diagnostic_fail",
+        "evaluated": true
+      },
+      "H-039": {
+        "status": "diagnostic_fail",
+        "evaluated": true
+      },
+      "H-040": {
+        "status": "diagnostic_fail",
+        "evaluated": true
+      }
+    }
   }
 ]
