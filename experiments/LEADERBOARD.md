@@ -6,7 +6,7 @@ updated: 2026-12-21
 
 # Последний статус гипотез
 
-Прогонов: 17. N_trials: 46.
+Прогонов: 18. N_trials: 50.
 
 | Гипотеза | Статус | Прогон |
 | --- | --- | --- |
@@ -41,3 +41,7 @@ updated: 2026-12-21
 | H-034 | `diagnostic_fail` | `ma-20261221-dev` |
 | H-035 | `diagnostic_fail` | `ma-20261221-dev` |
 | H-036 | `diagnostic_fail` | `ma-20261221-dev` |
+| H-037 | `diagnostic_fail` | `sh-20261221-dev` |
+| H-038 | `diagnostic_fail` | `sh-20261221-dev` |
+| H-039 | `diagnostic_fail` | `sh-20261221-dev` |
+| H-040 | `diagnostic_fail` | `sh-20261221-dev` |
