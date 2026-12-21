@@ -6,6 +6,8 @@ updated: 2026-12-21
 
 # Состояние ML Geek v2
 
+[H-037–H-040](docs/research/h037-h040-short-horizon-futoi-protocol.md) — Stage 1, предрегистрация, 0 попыток.
+
 [H-033–H-036](docs/research/h033-h036-macro-algopack-protocol.md#результаты) — Stage 1, `ma-20261221-dev`, 4 из 4 `diagnostic_fail`. Торгового допуска нет.
 
 [AlgoPack EQ за Dev](docs/research/algopack-eq-dev-collector.md) — обе витрины собраны, 36 498/36 498 активных пар PIT по точному коду. Время публикации не подтверждено.
