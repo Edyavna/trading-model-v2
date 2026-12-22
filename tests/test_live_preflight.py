@@ -88,6 +88,7 @@ def test_runner_summary(rows, errors, status, code, reported, capsys):
 
 @pytest.mark.parametrize("refreshed", [False, True])
 def test_postmarket_status(monkeypatch, capsys, refreshed):
+    monkeypatch.setattr(post, "prior_audit_day", lambda day: date(2026, 12, 9))
     monkeypatch.setattr(post, "open_client", lambda mode: nullcontext(None))
     monkeypatch.setattr(post, "session", lambda *a: dict(is_trading_day=True, instruments={}))
     monkeypatch.setattr(post, "compact", lambda day: None)
@@ -260,6 +261,7 @@ def test_stopped_and_incomplete_probe(monkeypatch):
 
 @pytest.mark.parametrize("stage", ["session", "compact", "build", "audit"])
 def test_postmarket_io_failure(monkeypatch, capsys, stage):
+    monkeypatch.setattr(post, "prior_audit_day", lambda day: date(2026, 12, 9))
     monkeypatch.setattr(post, "open_client", lambda mode: nullcontext(None))
     monkeypatch.setattr(post, "session", lambda *a: dict(is_trading_day=True, instruments={}))
     monkeypatch.setattr(post, "compact", lambda day: None)
@@ -277,3 +279,55 @@ def test_postmarket_io_failure(monkeypatch, capsys, stage):
     assert result["profile_refreshed"] == (stage == "audit")
     assert result["audit_errors"] == (1 if stage == "audit" else None)
     assert result["errors_count"] == 1 and result["status"] == "job_failed"
+
+
+def test_prior_audit_day(tmp_path, monkeypatch):
+    config = tmp_path / "live.json"
+    config.write_text('{"excluded_sessions":["2026-12-21"]}')
+    monkeypatch.setattr(post, "CONFIG", config, raising=False)
+    day = date(2026, 12, 22)
+    for name in ("2026-12-23", "2026-12-22", "2026-12-21", "20261218", "2026-11-31", "bad"):
+        folder = tmp_path / "raw" / name
+        folder.mkdir(parents=True)
+        (folder / "orderbook_l2.jsonl").write_text('{"valid":true,"phase":"main"}')
+    (tmp_path / "raw/2026-12-18").mkdir()
+    dirty = tmp_path / "raw/2026-12-17"
+    dirty.mkdir()
+    (dirty / "orderbook_l2.jsonl").write_text('bad\n{"valid":true,"phase":"smoke"}\n{"valid":false}')
+    signals = tmp_path / "signals"
+    signals.mkdir()
+    (signals / "2026-12-18.jsonl").write_text(
+        'bad\n{}\n{"signal_ts_utc":"bad"}\n{"signal_ts_utc":"2026-12-18T21:00:00Z"}'
+    )
+    assert post.prior_audit_day(day, tmp_path) is None
+    assert post.prior_audit_day(day, tmp_path, excluded=[]) == date(2026, 12, 21)
+    older = tmp_path / "raw/2026-12-15"
+    older.mkdir()
+    (older / "orderbook_l2.jsonl").write_text('bad\n{"valid":true,"phase":"main"}')
+    assert post.prior_audit_day(day, tmp_path) == date(2026, 12, 15)
+    (signals / "2026-12-16.jsonl").write_text('bad\n{"signal_ts_utc":"2026-12-15T21:00:00Z","secid":"SBER"}')
+    assert post.prior_audit_day(day, tmp_path) == date(2026, 12, 16)
+
+
+@pytest.mark.parametrize("prior", [date(2026, 12, 18), None], ids=["previous", "deferred"])
+def test_postmarket_audit_day(monkeypatch, capsys, prior):
+    today = date(2026, 12, 21)
+    calls = []
+    monkeypatch.setattr(post, "session_day", lambda: today)
+    monkeypatch.setattr(post, "open_client", lambda mode: nullcontext("client"))
+    monkeypatch.setattr(post, "session", lambda *a: dict(is_trading_day=True, instruments={"SBER": "uid"}))
+    monkeypatch.setattr(post, "compact", lambda day: calls.append(day))
+    monkeypatch.setattr(post, "build", lambda: 8)
+    monkeypatch.setattr(post, "prior_audit_day", lambda day: prior, raising=False)
+    monkeypatch.setattr(post, "audit", lambda *args: calls.append(args) or (3, 0))
+    assert post.main() == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["profile_refreshed"] is True
+    if prior:
+        assert calls == [today, ("client", prior, {"SBER": "uid"})]
+        assert result["status"] == "ok" and result["rows_written"] == 3
+        assert result["audit_day"] == str(prior) and result["audit_errors"] == 0
+    else:
+        assert calls == [today]
+        assert result["status"] == "audit_deferred" and result["rows_written"] == 8
+        assert result["audit_day"] is None and result["audit_errors"] is None
