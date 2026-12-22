@@ -95,6 +95,14 @@ def sync(root=ROOT):
         stamp = re.search(r"(?:^|-)([0-9]{8})(?=T|-|$)", row["run_id"])
         if stamp:
             updated = max(updated, date.fromisoformat(stamp[1]))
+    page = root / "experiments" / "LEADERBOARD.md"
+    if page.exists():
+        # A document may be updated after the last run, e.g. across midnight.
+        header, separator, _ = page.read_text(encoding="utf-8").partition("\n---\n")
+        if separator and header.startswith("---\n"):
+            stamp = re.search(r"^updated: ([0-9]{4}-[0-9]{2}-[0-9]{2})$", header, re.MULTILINE)
+            if stamp:
+                updated = max(updated, date.fromisoformat(stamp[1]))
     leaderboard = [
         "---", "date: 2026-12-13", "date_kind: cataloged", f"updated: {updated}", "---", "",
         "# Последний статус гипотез", "", f"Прогонов: {runs}. N_trials: {trials}.", "",
@@ -113,7 +121,7 @@ def sync(root=ROOT):
     else:
         state = state.rstrip() + "\n\n" + block + "\n"
     atomic_write(registry, buffer.getvalue())
-    atomic_write(root / "experiments" / "LEADERBOARD.md", "\n".join(leaderboard) + "\n")
+    atomic_write(page, "\n".join(leaderboard) + "\n")
     atomic_write(state_path, state)
     print(f"Reports: {runs}, N_trials={trials}")
 

@@ -304,5 +304,26 @@
         "evaluated": true
       }
     }
+  },
+  {
+    "run_id": "ca-20261221-dev",
+    "results": {
+      "H-041": {
+        "status": "diagnostic_fail",
+        "evaluated": true
+      },
+      "H-042": {
+        "status": "diagnostic_fail",
+        "evaluated": true
+      },
+      "H-043": {
+        "status": "diagnostic_fail",
+        "evaluated": true
+      },
+      "H-044": {
+        "status": "diagnostic_fail",
+        "evaluated": true
+      }
+    }
   }
 ]

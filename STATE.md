@@ -1,12 +1,12 @@
 ---
 date: 2026-12-10
 date_kind: created
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 # Состояние ML Geek v2
 
-[H-041–H-044](docs/research/h041-h044-cross-asset-sector-div-protocol.md) — Stage 1, предрегистрация, 0 попыток.
+[H-041–H-044](docs/research/h041-h044-cross-asset-sector-div-protocol.md#результаты) — Stage 1, `ca-20261221-dev`, 4/4 `diagnostic_fail`, без допуска.
 
 [H-037–H-040](docs/research/h037-h040-short-horizon-futoi-protocol.md#результаты) `sh-20261221-dev`, [H-033–H-036](docs/research/h033-h036-macro-algopack-protocol.md#результаты) `ma-20261221-dev` — Stage 1, по 4/4 `diagnostic_fail`, без допуска.
 
@@ -40,7 +40,7 @@ updated: 2026-12-21
 <!-- registry:start -->
 ## Реестр экспериментов
 
-Прогонов: 18. `N_trials=50`.
+Прогонов: 19. `N_trials=54`.
 <!-- registry:end -->
 
 [H-027](docs/research/h027-regime-lqdt-protocol.md#результаты) — `stop`. Base 44,54% против 32,31% у акций и 51,29% у LQDT. Одна попытка.
