@@ -4096,6 +4096,24 @@
         "uv run --locked python scripts/collectors/download_algopack_eq_dev.py --backfill",
         "uv run --locked python scripts/collectors/download_algopack_eq_dev.py --build"
       ]
+    },
+    {
+      "path": "data/processed/rvi_daily.parquet",
+      "sha256": "093c2d059844dd9479bc672e9499a5c4ee99cf8ee61d39b437c29eacf5595a02",
+      "kind": "daily_or_reference",
+      "rows": 1258,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_rvi_gldrub_daily.py --ca-file <MOEX_CA>"
+      ]
+    },
+    {
+      "path": "data/processed/gldrub_daily.parquet",
+      "sha256": "8a764ce441d45d953ebed1f49320736f5995262d39a0db4912f1de993129556f",
+      "kind": "daily_or_reference",
+      "rows": 1271,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_rvi_gldrub_daily.py --ca-file <MOEX_CA>"
+      ]
     }
   ]
 }

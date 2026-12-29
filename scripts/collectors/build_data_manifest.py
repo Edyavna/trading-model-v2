@@ -22,6 +22,7 @@ DAILY = {**dict.fromkeys(("stocks_daily", "universe_pit", "indices_daily", "risk
          "algopack_tradestats_daily": ("download_algopack_eq_dev.py --backfill", "download_algopack_eq_dev.py --build"),
          "algopack_obstats_daily": ("download_algopack_eq_dev.py --backfill", "download_algopack_eq_dev.py --build"),
          "futoi_daily": ("download_futoi_daily.py",),
+         **dict.fromkeys(("rvi_daily", "gldrub_daily"), ("download_rvi_gldrub_daily.py --ca-file <MOEX_CA>",)),
          "lqdt_daily": ("download_lqdt_daily.py --ca-file <MOEX_CA>",),
          "dividends": (ACTIONS[0],),
          "dividend_candidates": (ACTIONS[1],),
@@ -93,11 +94,11 @@ def write_json(path, payload):
     pending.replace(path)
 
 
-def register_daily_eq():
+def register_daily(names):
     target = OUT.parent / "manifest.json"
     previous = json.loads(target.read_bytes())
     updates = {}
-    for name in ("algopack_tradestats_daily", "algopack_obstats_daily"):
+    for name in names:
         path = OUT / f"{name}.parquet"
         if path.is_symlink() or path.is_junction():
             raise ValueError(f"Unexpected linked file: {path}")
@@ -115,11 +116,13 @@ def register_daily_eq():
     print(f"Manifest: {len(previous['files'])} files")
 
 
-def main(*, register_algopack_eq=False):
+def main(*, register_algopack_eq=False, register_rvi_gldrub=False):
     if OUT.is_symlink() or OUT.is_junction() or OUT.parent.is_symlink() or OUT.parent.is_junction():
         raise ValueError("Linked data roots are not supported")
     if register_algopack_eq:
-        return register_daily_eq()
+        return register_daily(("algopack_tradestats_daily", "algopack_obstats_daily"))
+    if register_rvi_gldrub:
+        return register_daily(("rvi_daily", "gldrub_daily"))
     pit, daily = universe()
     expected = daily.select("secid", pl.col("tradedate").cast(pl.String).alias("day")).with_columns(
         pl.col("day").str.slice(0, 4).alias("year")).group_by(["secid", "year"]).agg(pl.col("day"))
@@ -194,6 +197,9 @@ def main(*, register_algopack_eq=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--register-algopack-eq", action="store_true",
-                        help="Register just the EQ daily pair without price analysis")
-    main(register_algopack_eq=parser.parse_args().register_algopack_eq)
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--register-algopack-eq", action="store_true",
+                       help="Register just the EQ daily pair without price analysis")
+    group.add_argument("--register-rvi-gldrub", action="store_true",
+                       help="Register only RVI and GLDRUB_TOM without price analysis")
+    main(**vars(parser.parse_args()))
