@@ -325,5 +325,22 @@
         "evaluated": true
       }
     }
+  },
+  {
+    "run_id": "vg-20261230-dev",
+    "results": {
+      "H-045": {
+        "status": "diagnostic_fail",
+        "evaluated": true
+      },
+      "H-046": {
+        "status": "diagnostic_fail",
+        "evaluated": true
+      },
+      "H-047": {
+        "status": "diagnostic_fail",
+        "evaluated": true
+      }
+    }
   }
 ]

@@ -6,7 +6,7 @@ updated: 2026-12-30
 
 # ML Geek v2
 
-[H-045–H-047](docs/research/h045-h047-vol-gold-protocol.md) — Stage 1, preregistered, 0 попыток.
+[H-045–H-047](docs/research/h045-h047-vol-gold-protocol.md#результаты) — Stage 1, `vg-20261230-dev`, 3/3 `diagnostic_fail`, без допуска.
 
 [RVI и GLDRUB_TOM](docs/research/rvi-gldrub-dev-data.md)
 

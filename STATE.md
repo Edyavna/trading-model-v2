@@ -8,7 +8,7 @@ updated: 2026-12-30
 
 [RVI и GLDRUB_TOM](docs/research/rvi-gldrub-dev-data.md)
 
-[H-045–H-047](docs/research/h045-h047-vol-gold-protocol.md) — Stage 1, preregistered, 0 попыток.
+[H-045–H-047](docs/research/h045-h047-vol-gold-protocol.md#результаты) — Stage 1, `vg-20261230-dev`, 3/3 `diagnostic_fail`, без допуска.
 
 [Итоги H-027–H-044](docs/research/governance-history.md#h-027h-044)
 
@@ -42,5 +42,5 @@ updated: 2026-12-30
 <!-- registry:start -->
 ## Реестр экспериментов
 
-Прогонов: 19. `N_trials=54`.
+Прогонов: 20. `N_trials=57`.
 <!-- registry:end -->
