@@ -8,9 +8,9 @@ updated: 2026-12-30
 
 [RVI и GLDRUB_TOM](docs/research/rvi-gldrub-dev-data.md)
 
-[H-041–H-044](docs/research/h041-h044-cross-asset-sector-div-protocol.md#результаты) — Stage 1, `ca-20261221-dev`, 4/4 `diagnostic_fail`, без допуска.
+[H-045–H-047](docs/research/h045-h047-vol-gold-protocol.md) — Stage 1, preregistered, 0 попыток.
 
-[H-037–H-040](docs/research/h037-h040-short-horizon-futoi-protocol.md#результаты) `sh-20261221-dev`, [H-033–H-036](docs/research/h033-h036-macro-algopack-protocol.md#результаты) `ma-20261221-dev` — Stage 1, по 4/4 `diagnostic_fail`, без допуска.
+[Итоги H-027–H-044](docs/research/governance-history.md#h-027h-044)
 
 [AlgoPack EQ за Dev](docs/research/algopack-eq-dev-collector.md) — обе витрины собраны, 36 498/36 498 активных пар PIT по точному коду. Время публикации не подтверждено.
 [Снимки MOEX ISS и AlgoPack через AlpineProxy](docs/research/moex-forward-logger.md)
@@ -44,11 +44,3 @@ updated: 2026-12-30
 
 Прогонов: 19. `N_trials=54`.
 <!-- registry:end -->
-
-[H-027](docs/research/h027-regime-lqdt-protocol.md#результаты) — `stop`. Base 44,54% против 32,31% у акций и 51,29% у LQDT. Одна попытка.
-
-[H-028–H-030](docs/research/h028-h030-futoi-commodities-protocol.md#результаты) — H-028 diagnostic_pass, H-029 и H-030 diagnostic_fail. В certified_2025 у H-028 оба ДИ включают ноль. Торгового допуска нет.
-
-[H-031](experiments/hypotheses/H-031.md) — Stage 2 MX, 1 попытка, `inconclusive`. Оба основных ДИ включают ноль.
-
-[H-032](docs/research/h032-ord-pref-pairs-protocol.md#результаты) — Stage 1, 1 попытка, `diagnostic_fail`. Rank IC 0,04741, ДИ включает ноль. Торгового допуска нет.
