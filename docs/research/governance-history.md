@@ -1,10 +1,10 @@
 ---
 date: 2026-12-10
 date_kind: created
-updated: 2026-12-13
+updated: 2026-12-30
 ---
 
-# Хроника до 12 декабря 2026 года
+# Хроника исследований и управления
 
 Статусы приведены на момент каждой записи. [Актуальное табло](../../STATE.md).
 
@@ -73,3 +73,17 @@ AlgoPack через локальный прокси принял ключ и в�
 Задача 8: вход H-021 закреплён хешем, круговой bootstrap вынесен в ядро. [Повтор H-021](../research/h021-reproducibility.md). [H-022](../../experiments/hypotheses/H-022.md) предзарегистрирована на forward 2027, 0 попыток.
 
 Задача 9: Live L2 не готов до проверки транспорта и покрытия; Paper заблокирован. FORTS — 0/397 исторических спецификаций. [Live preflight](../research/step21-live-execution.md#preflight).
+
+## H-027–H-044
+
+[H-027](./h027-regime-lqdt-protocol.md#результаты) — `stop`. Base 44,54% против 32,31% у акций и 51,29% у LQDT. Одна попытка.
+
+[H-028–H-030](./h028-h030-futoi-commodities-protocol.md#результаты) — H-028 diagnostic_pass, H-029 и H-030 diagnostic_fail. В certified_2025 у H-028 оба ДИ включают ноль. Торгового допуска нет.
+
+[H-031](../../experiments/hypotheses/H-031.md) — Stage 2 MX, 1 попытка, `inconclusive`. Оба основных ДИ включают ноль.
+
+[H-032](./h032-ord-pref-pairs-protocol.md#результаты) — Stage 1, 1 попытка, `diagnostic_fail`. Rank IC 0,04741, ДИ включает ноль. Торгового допуска нет.
+
+[H-041–H-044](./h041-h044-cross-asset-sector-div-protocol.md#результаты) — Stage 1, `ca-20261221-dev`, 4/4 `diagnostic_fail`, без допуска.
+
+[H-037–H-040](./h037-h040-short-horizon-futoi-protocol.md#результаты) `sh-20261221-dev`, [H-033–H-036](./h033-h036-macro-algopack-protocol.md#результаты) `ma-20261221-dev` — Stage 1, по 4/4 `diagnostic_fail`, без допуска.
