@@ -1,10 +1,12 @@
 ---
 date: 2026-12-10
 date_kind: created
-updated: 2026-12-22
+updated: 2026-12-30
 ---
 
 # ML Geek v2
+
+[RVI и GLDRUB_TOM](docs/research/rvi-gldrub-dev-data.md)
 
 [H-041–H-044](docs/research/h041-h044-cross-asset-sector-div-protocol.md#результаты) — Stage 1, `ca-20261221-dev`, 4/4 `diagnostic_fail`, без допуска.
 
