@@ -175,6 +175,6 @@ SHA-256 `aeab1d6af56353c13e6ca204afc21aa7095f19732eb10d9bba9685ffcf38f5de`. До
 условия. H-051 положительна в трёх годах, но ДИ включает ноль и контроль выше.
 Диагностики не меняют вердикт. Без торгового допуска.
 
-В trial-evidence четыре evaluated=true по факту расчёта. В report.json нет полей
-evaluated и horizons. Поэтому локальная сверка sync_registry с этим отчётом
-выведет evaluated=false и отклонит расхождение. Отчёт не изменялся.
+В trial-evidence четыре evaluated=true. При отсутствии evaluated скрипт
+sync_registry учитывает наличие horizon или horizons. Явное evaluated=false
+сохраняет приоритет. Исходный report.json не изменялся.
