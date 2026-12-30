@@ -14,7 +14,7 @@ HOST = "https://invest-public-api.tbank.ru"
 DEFAULT_CA = Path("configs/Russian_Trusted_Root_CA.cer")
 PREFIX = "/rest/tinkoff.public.invest.api.contract.v1."
 ALLOWED = frozenset({
-    "InstrumentsService/Etfs", "InstrumentsService/Currencies",
+    "InstrumentsService/Futures", "InstrumentsService/Etfs", "InstrumentsService/Currencies",
     "InstrumentsService/Shares", "InstrumentsService/GetInstrumentBy",
     "InstrumentsService/GetDividends", "InstrumentsService/TradingSchedules",
     "MarketDataService/GetOrderBook", "MarketDataService/GetOrderBooks",
@@ -81,10 +81,16 @@ class TInvest(_Transport):
     def __exit__(self, *exc):
         self.client.close()
 
-    def call(self, endpoint, payload=None):
+    def read_response(self, endpoint, payload=None):
         if endpoint not in ALLOWED:
             raise BrokerError("Method outside read-only allowlist")
-        return self._request("POST", PREFIX + endpoint, json=payload or {}).json()
+        return self._request("POST", PREFIX + endpoint, json=payload or {})
+
+    def call(self, endpoint, payload=None):
+        return self.read_response(endpoint, payload).json()
+
+    def call_raw(self, endpoint, payload=None):
+        return self.read_response(endpoint, payload).content
 
     def history(self, day, uid):
         return self._request("GET", f"/history-trades/{day.isoformat()}",
