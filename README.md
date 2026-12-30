@@ -6,7 +6,7 @@ updated: 2026-12-30
 
 # ML Geek v2
 
-[H-052–H-055](docs/research/h052-h055-rates-basis-funding-eve-protocol.md) — предрегистрация, 0 попыток.
+[H-052–H-055](docs/research/h052-h055-rates-basis-funding-eve-protocol.md#результаты) — `rb-20261230-dev`, 4/4 `diagnostic_fail`, без допуска.
 
 [Облигации, БПИФ, ставки, ZCYC и вечные фьючерсы Dev](docs/research/dev-bonds-zcyc-etfs-funding.md)
 
