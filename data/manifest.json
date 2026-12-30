@@ -4098,24 +4098,6 @@
       ]
     },
     {
-      "path": "data/processed/rvi_daily.parquet",
-      "sha256": "093c2d059844dd9479bc672e9499a5c4ee99cf8ee61d39b437c29eacf5595a02",
-      "kind": "daily_or_reference",
-      "rows": 1258,
-      "commands": [
-        "uv run --locked python scripts/collectors/download_rvi_gldrub_daily.py --ca-file <MOEX_CA>"
-      ]
-    },
-    {
-      "path": "data/processed/gldrub_daily.parquet",
-      "sha256": "8a764ce441d45d953ebed1f49320736f5995262d39a0db4912f1de993129556f",
-      "kind": "daily_or_reference",
-      "rows": 1271,
-      "commands": [
-        "uv run --locked python scripts/collectors/download_rvi_gldrub_daily.py --ca-file <MOEX_CA>"
-      ]
-    },
-    {
       "path": "data/processed/cnyrub_daily.parquet",
       "sha256": "5e31cdd68345eefd9c15d5e8bed45a99c557f1c9a87f64151bc8c5e7a4b2174a",
       "kind": "daily_or_reference",
@@ -4167,6 +4149,24 @@
       "rows": 3692,
       "commands": [
         "uv run --locked python scripts/collectors/download_dev_markets.py"
+      ]
+    },
+    {
+      "path": "data/processed/rvi_daily.parquet",
+      "sha256": "093c2d059844dd9479bc672e9499a5c4ee99cf8ee61d39b437c29eacf5595a02",
+      "kind": "daily_or_reference",
+      "rows": 1258,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_rvi_gldrub_daily.py --ca-file <MOEX_CA>"
+      ]
+    },
+    {
+      "path": "data/processed/gldrub_daily.parquet",
+      "sha256": "243fbdec2f9bb1578e9e4ad32c44800006416245bed529982b6b3272922c875b",
+      "kind": "daily_or_reference",
+      "rows": 1271,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_rvi_gldrub_daily.py --ca-file <MOEX_CA>"
       ]
     }
   ]

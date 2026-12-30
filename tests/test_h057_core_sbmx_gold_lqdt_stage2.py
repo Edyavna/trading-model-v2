@@ -13,7 +13,9 @@ from trading_model.types import Instrument
 
 def sample():
     return [
-        h.Session(h.CERT + timedelta(days=i), 10, 5000, 2, 10, 100 + i, 10**8, 10**6, 10**8)
+        h.Session(
+            h.CERT + timedelta(days=i), 10, 5000, 2, 10, 100 + i, 10**8, 10**6, 10**8, 1e9, 5e9
+        )
         for i in range(10)
     ]
 
@@ -31,6 +33,9 @@ def test_switch():
     ]
     sale = next(t.date() for t, _, k, _ in result.cashflows if k == "lqdt_sale_pending")
     buy = result.fills[1][1]
+    assert sale == rows[3].day
+    assert buy.ts.date() == rows[4].day
+    assert [x["reason"] for x in result.skips] == ["fund_settlement"]
     assert buy.ts.date() == sale + timedelta(days=1)
     assert buy.signal_ts.date() == rows[2].day
     assert any(
@@ -132,7 +137,9 @@ def test_report(tmp_path, monkeypatch):
                 close={h.S: r.spot, h.G: r.gold, "LQDT": r.fund, "MCFTR": r.index}.get(t, 10),
                 open=100,
                 volume=10**8,
-                numtrades=10**6,
+                value=10**9,
+                volrur=5e8,
+                numtrades=100,
             )
             for t in codes
             for r in rows
@@ -156,6 +163,18 @@ def test_report(tmp_path, monkeypatch):
     r = payload["results"]["H-057"]
     assert r["evaluated"] is True and r["horizon"] == 1 and r["no_trading_permission"] is True
     assert snapshot(tmp_path)[1:] == (1, 1)
+    assert r["limitations"] == ["uncertified_publication_timing", "cets_3ndfl_manual_tax"]
+    assert not any(x["reason"] == "capacity" for x in r["scenarios"]["base"][h.PATHS[0]]["skips"])
+    gold_path = data / "gldrub_daily.parquet"
+    for turnover, expected in [(5e8, 50), (5e6, 20)]:
+        pl.read_parquet(gold_path).with_columns(pl.lit(turnover).alias("volrur")).write_parquet(
+            gold_path
+        )
+        loaded, flags, _, _ = h.load(tmp_path)
+        assert loaded[0].gv == 10**8
+        actual = h.run(loaded[:2], flags, h.PATHS[0], 1000000, 0, 0)
+        print("100 trades", turnover, actual.unresolved)
+        assert actual.unresolved[h.G] == expected
     for label in ("scenarios", "diagnostic_100000"):
         for case in ("base", "stress"):
             assert set(r[label][case]) == set(h.PATHS)
@@ -164,6 +183,7 @@ def test_report(tmp_path, monkeypatch):
     print(base, stress)
     assert base["commission_rub"] < stress["commission_rub"]
     assert base["after_tax"] > stress["after_tax"]
+    check_sbmx_turnover(tmp_path)
     assert r["status"] == "stage2_fail"
     with pytest.raises(ValueError, match="reused"):
         h.main([run])
@@ -246,3 +266,107 @@ def test_control_retries_unfilled_entry():
     print(res.skips, res.unresolved)
     assert res.unresolved[h.S] == 100000
     assert res.fills[0][1].signal_ts.date() == h.CERT
+
+
+def test_drift_in_risk_off_partial_lqdt():
+    rows = sample()
+    rows[3:] = [r._replace(gold=3700) for r in rows[3:]]
+    result = h.run(rows, {h.CERT: False}, h.PATHS[0], 1000000, 0, 0)
+    sales = [(t.date(), amount) for t, _, k, amount in result.cashflows if k == "lqdt_sale_pending"]
+    print(sales, result.unresolved)
+    assert sales == [(rows[4].day, 50506)]
+    assert result.equity[-1].lqdt_units > 375000 / 2
+    assert result.fills[-1][1].ts.date() == rows[5].day
+    assert result.unresolved[h.G] == 63
+    assert min(x.cash_rub for x in result.equity) >= 0
+
+
+def test_partial_capacity_multiday_and_no_lqdt_sweep():
+    rows = [r._replace(sv=2000000, value=2e7) for r in sample()]
+    res = h.run(rows, {}, "control_sbmx", 1000000, 0, 0)
+    fills = [f for _, f, _ in res.fills]
+    print(res.skips, fills)
+    assert [f.notional for f in fills] == [400000, 400000, 200000]
+    assert [f.ts.date() for f in fills] == [r.day for r in rows[1:4]]
+    assert all(f.signal_ts.date() == h.CERT and f.notional <= 400000 for f in fills)
+    assert [s["amount_rub"] for s in res.skips if s["reason"] == "capacity"] == [600000, 200000]
+    assert res.counters["lqdt_fees_rub"] == 0 and res.counters["fund_turnover"] == 0
+
+
+def test_capacity_retry_keeps_cash_out_of_lqdt():
+    rows = sample()[:3]
+    rows[1] = rows[1]._replace(sv=0)
+    res = h.run(rows, {}, "control_sbmx", 1000000, 4, 8)
+    print(res.cashflows, res.skips)
+    assert res.counters["lqdt_fees_rub"] == 0 and res.counters["fund_turnover"] == 0
+    assert res.fills[0][1].ts.date() == rows[2].day
+
+
+def test_cash_limit_no_float_abort():
+    rows = sample()[:3]
+    rows[1:] = [r._replace(spot=11.3) for r in rows[1:]]
+    assert 1017 / 11.3 == 90 and 90 * 11.3 > 1017
+    res = h.run(rows, {}, "control_sbmx", 1017, 0, 0)
+    print(res.skips, res.unresolved)
+    assert res.unresolved[h.S] == 89
+    assert [s["reason"] for s in res.skips] == ["cash_limit"]
+    assert min(x.cash_rub for x in res.equity) >= 0
+
+
+def test_gold_uses_volrur():
+    rows = sample()[:2]
+    for turnover, qty in [(5e8, 50), (5e6, 20)]:
+        data = [r._replace(gv=100000, volrur=turnover) for r in rows]
+        result = h.run(data, {}, h.PATHS[2], 1000000, 0, 0)
+        print(turnover, result.unresolved, result.skips)
+        assert result.unresolved[h.G] == qty
+        assert bool(result.skips) == (qty < 50)
+    data = [r._replace(value=1e7) for r in rows]
+    assert h.run(data, {}, "control_sbmx", 1000000, 0, 0).unresolved[h.S] == 20000
+
+
+def test_partial_gold_keeps_signal():
+    rows = [r._replace(volrur=5e6) for r in sample()]
+    res = h.run(rows, {}, h.PATHS[2], 1000000, 0, 0)
+    buys = [f for _, f, _ in res.fills if f.secid == h.G]
+    print([(f.signal_ts, f.ts, f.qty) for f in buys])
+    assert [f.qty for f in buys] == [20, 20, 10]
+    assert all(f.signal_ts.date() == h.CERT for f in buys)
+
+
+def test_second_fund_slice_after_jump():
+    rows = sample()[:8]
+    rows[3:5] = [r._replace(gold=3700) for r in rows[3:5]]
+    rows[5:] = [r._replace(gold=4100) for r in rows[5:]]
+    res = h.run(rows, {h.CERT: False}, h.PATHS[0], 1000000, 0, 0)
+    sales = [(t.date(), amount) for t, _, k, amount in res.cashflows if k == "lqdt_sale_pending"]
+    print(sales, res.unresolved)
+    assert sales == [(rows[4].day, 50506), (rows[6].day, 5460)]
+    assert res.fills[-1][1].ts.date() == rows[7].day
+    assert res.fills[-1][1].signal_ts.date() == rows[3].day
+    assert res.unresolved[h.G] == 63
+    assert min(x.cash_rub for x in res.equity) >= 0
+
+
+def test_partial_sales():
+    rows = sample()
+    rows[3:] = [r._replace(value=15e6) for r in rows[3:]]
+    r = h.run(rows, {h.CERT: True, rows[2].day: False}, h.PATHS[0], 1000000, 0, 0)
+    sales = [f for _, f, _ in r.fills if f.qty < 0]
+    print([f.qty for f in sales], r.cashflows)
+    assert [f.qty for f in sales] == [-30000, -30000, -15000]
+    assert all(f.signal_ts.date() == rows[2].day for f in sales)
+    assert r.equity[-1].lqdt_rub == 750000
+    assert not any(k == "lqdt_buy" and t.date() <= rows[5].day for t, _, k, _ in r.cashflows)
+
+
+def check_sbmx_turnover(root):
+    path = root / "data/processed/bonds_etfs_daily.parquet"
+    source = pl.read_parquet(path)
+    for value, expected in [(1e7, 20000), (5e7, 100000)]:
+        source.with_columns(pl.lit(value).alias("value")).write_parquet(path)
+        loaded, flags, _, _ = h.load(root)
+        assert all((r.spot, r.sv) == (10, 10**8) for r in loaded)
+        result = h.run(loaded[:2], flags, "control_sbmx", 1000000, 0, 0)
+        print("SBMX Parquet", value, loaded[1].spot, loaded[1].sv, result.unresolved)
+        assert result.unresolved[h.S] == expected

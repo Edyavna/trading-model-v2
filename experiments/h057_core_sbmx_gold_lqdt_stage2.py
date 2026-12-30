@@ -23,7 +23,7 @@ from trading_model.types import MOSCOW, Bar, CashFundQuote, Instrument
 
 INPUTS = ("data/manifest.json", "configs/equity_action_evidence.json")
 PINS = (
-    "d4be2b16ae52281738ffb171637e524b213e4438b66cb1cd0adb6d35b109c169",
+    "8b4f16b70cce5a8e2a9119a11533a3b4654b67ed8d81fa229fd0bdc5a2f5b36d",
     "9df7ff0df08c167bc6d0c626445143dfd9fe70ebc26d73c6592890b22334206e",
 )
 FILE_COUNT = 461
@@ -38,7 +38,7 @@ TABLES = {
     "risk_free_daily": ["RUSFAR"],
     "futoi_daily": ["MX"],
 }
-Session = namedtuple("Session", "day spot gold fund rate index sv gv lv")
+Session = namedtuple("Session", "day spot gold fund rate index sv gv lv value volrur")
 PATHS = (
     "candidate_75_25",
     "ablation_sbmx_only_h031",
@@ -107,12 +107,24 @@ def load(root):
             rate,
             tables["MCFTR"][d]["close"],
             int(s["volume"]),
-            int(g["numtrades"]),
+            int(g["volume"]),
             int(f["volume"]),
+            s["value"],
+            g["volrur"],
         )
-        if any(not isfinite(x) or x <= 0 for x in (row.spot, row.gold, row.fund, row.index)) or (
-            rate is not None and not isfinite(rate)
-        ):
+        if any(
+            not isfinite(x) or x <= 0
+            for x in (
+                row.spot,
+                row.gold,
+                row.fund,
+                row.index,
+                row.volrur,
+                row.value,
+                row.gv,
+                row.sv,
+            )
+        ) or (rate is not None and not isfinite(rate)):
             raise ValueError("Invalid input")
         rows.append(row)
     return rows, flags, details, tables["MCFTR"][START]["open"]
@@ -138,8 +150,8 @@ def run(rows, flags, name, capital, commission, spread):
     for r in rows:
         start = datetime.combine(r.day, time(10), MOSCOW)
         end = datetime.combine(r.day, time(19), MOSCOW)
-        for t, p, v in [(S, r.spot, r.sv), (G, r.gold, r.gv)]:
-            bars.append(Bar(t, start, end, p, p, p, p, v, p * v))
+        for t, p, v, turnover in [(S, r.spot, r.sv, r.value), (G, r.gold, r.gv, r.volrur)]:
+            bars.append(Bar(t, start, end, p, p, p, p, v, turnover))
     dataset = Dataset(
         tuple(bars),
         rates=tuple((r.day, r.rate / 100) for r in rows if r.rate is not None),
@@ -148,7 +160,7 @@ def run(rows, flags, name, capital, commission, spread):
     )
     state = None
 
-    def policy(day, batch, ledger):
+    def policy(day, batch, ledger, pending):
         nonlocal state
         timed = name in PATHS[:2]
         mixed = name in (PATHS[0], PATHS[2])
@@ -157,13 +169,13 @@ def run(rows, flags, name, capital, commission, spread):
             raise ValueError("Missing initial regime")
         equity = ledger.equity()
         gold = batch[G].close
-        if state == on and not (mixed and drift(ledger.quantity(G) * gold / equity)):
+        if state == on and (pending or not mixed or not drift(ledger.quantity(G) * gold / equity)):
             return None
         state = on
         wg = 0.25 if mixed else float(name == "control_gldrub")
         return {G: floor(equity * wg / gold), S: floor(equity * (1 - wg) * on / batch[S].close)}
 
-    return engine.run_daily_targets(dataset, policy, dataset.business_days, 1.0)
+    return engine.run_daily_targets(dataset, policy, dataset.business_days, 1.0, with_pending=True)
 
 
 def summary(result):
@@ -228,7 +240,6 @@ def evaluate(rows, flags, details, index_open):
         limitations=[
             "uncertified_publication_timing",
             "cets_3ndfl_manual_tax",
-            "gold_volume_lower_bound",
         ],
         start=str(rows[0].day),
         end=str(rows[-1].day),
