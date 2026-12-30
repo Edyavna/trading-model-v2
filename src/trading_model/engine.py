@@ -295,8 +295,9 @@ class BacktestEngine:
             book.reduce_margin(bars)
             book.apply_events(ts, number)
             if daily and day in sessions and target:
-                book.execute_daily(target, bars, all_in)
-                target = None
+                retry = book.execute_daily(target, bars, all_in)
+                if not retry:
+                    target = None
             book.refresh_margin(ts)
             if ts in rebalances:
                 rebalance = rebalances[ts]
@@ -358,6 +359,10 @@ class BacktestEngine:
             spec, mark = ledger.instruments[ticker], ledger.marks[ticker]
             terminal[ticker] = dict(quantity=position.qty, price=mark,
                                     unrealized_rub=position.qty * (mark - position.basis) * spec.multiplier)
+        if daily and ledger.settings.cash_mode == "lqdt":
+            gain = sum(row["unrealized_rub"] for t, row in terminal.items()
+                       if not ledger.instruments[t].futures)
+            counters["liquidation_tax_increment"] = ledger.liquidation_tax_increment(gain)
         counters["unknown_sector_exposure"] = sum(
             abs(row["quantity"] * row["price"] * ledger.instruments[t].multiplier)
             for t, row in terminal.items() if known_sector(sectors, t) is None)
@@ -760,9 +765,11 @@ class _Simulation:
                 self.skip(day, t, reason, abs(remaining)*q.open)
 
     def execute_daily(self, target, bars, all_in):
-        """Atomic long spot / short future. A lone spot control may spend its full budget."""
+        """Atomic basket. Return true to keep an unfilled cash-funded spot target."""
         trial = deepcopy(self.ledger)
         fills = []
+        funded = (trial.settings.cash_mode == "lqdt" and not all_in
+                  and all(not trial.instruments[t].futures for t in bars))
         if set(target.quantities) != set(bars):
             raise ValueError("Incomplete daily basket")
         for ticker in sorted(bars, key=lambda t: (abs(target.quantities[t]) > abs(trial.quantity(t)), t)):
@@ -783,7 +790,21 @@ class _Simulation:
                 continue
             fill = self.fill_bar(bar, qty, target.signal_ts, "daily", bar.close, bar.end)
             if fill is None or fill.qty != qty:
-                return self.skip(trial.day, ticker, "capacity", abs(qty) * bar.close * spec.multiplier)
+                self.skip(trial.day, ticker, "capacity", abs(qty) * bar.close * spec.multiplier)
+                return funded
+            if funded and qty > 0 and not trial.can_open(fill):
+                if trial.lqdt_units or trial.lqdt_pending_sales:
+                    self.release_fund = True
+                    self.skip(trial.day, ticker, "fund_settlement", fill.notional)
+                    return True  # Preserve signal timestamp and size across T+1.
+                lot = spec.lot
+                affordable = floor(trial.available_cash() / ((fill.notional + fill.commission) / qty * lot)) * lot
+                self.skip(trial.day, ticker, "cash_limit", max(0, qty - affordable) * bar.close * spec.multiplier)
+                if not affordable:
+                    continue
+                fill = self.fill_bar(bar, min(qty, affordable), target.signal_ts, "daily", bar.close, bar.end)
+                if fill is None:
+                    return self.skip(trial.day, ticker, "capacity", qty * bar.close * spec.multiplier)
             if abs(desired) > abs(trial.quantity(ticker)) and not trial.can_open(fill):
                 self.release_fund = True
                 return self.skip(trial.day, ticker, "cash_or_im", fill.notional)
