@@ -72,32 +72,46 @@ def slope(frame):
     return {d: ten[d] - one[d] for d in one.keys() & ten.keys() if valid(one[d], ten[d])}
 
 
+MIX_PATTERN = r"^MX([HMUZ])([0-9])$"
+
+
+def standard_mix(frame):
+    return frame.filter(pl.col("assetcode") == "MIX", pl.col("secid").str.contains(MIX_PATTERN))
+
+
+def third_thursday(symbol):
+    month, digit = re.fullmatch(MIX_PATTERN, symbol).groups()
+    first = date(2020 + int(digit), {"H": 3, "M": 6, "U": 9, "Z": 12}[month], 1)
+    return first + timedelta(days=14 + (3 - first.weekday()) % 7)
+
+
 def spreads(days, frame, contracts, spot, rates):
     expiries = {}
     for symbol, first, expiry in (
-        contracts.filter(pl.col("assetcode") == "MIX")
-        .select("secid", "first_observed", "expiry_date")
-        .iter_rows()
+        standard_mix(contracts).select("secid", "first_observed", "expiry_date").iter_rows()
     ):
         if symbol in expiries:
             raise ValueError("Duplicate MIX reference")
-        expiries[symbol] = first, expiry
+        expiries[symbol] = first, expiry if expiry is not None else third_thursday(symbol)
     best = {}
-    for s, d, p in (
-        frame.filter(pl.col("assetcode") == "MIX").select("secid", "tradedate", "close").iter_rows()
-    ):
+    for s, d, p in standard_mix(frame).select("secid", "tradedate", "close").iter_rows():
         first, expiry = expiries.get(s, (None, None))
         if expiry and first and str(first) <= d and positive(p):
             k = (expiry - date.fromisoformat(d)).days
-            if k >= 10 and (d not in best or (k, s) < best[d][:2]):
-                best[d] = (k, s, p)
+            if k < 10 or not positive(spot.get(d)):
+                continue
+            mix_index = p / 100.0
+            ratio = mix_index / spot[d]
+            if not (0.5 <= ratio <= 2.0):
+                raise ValueError("MIX scale mismatch")
+            if d not in best or (k, s) < best[d][:2]:
+                best[d] = (k, s, ratio)
     out = {}
     for d in days:
         rate = rates.get(date.fromisoformat(d))
-        if d in best and positive(spot.get(d)) and valid(rate):
-            k, _, p = best[d]
-            # Deliberately raw MIX units. This is not a comparable implied repo rate.
-            out[d] = (p / spot[d] - 1) * 365 / k - rate
+        if d in best and valid(rate):
+            k, _, ratio = best[d]
+            out[d] = (ratio - 1.0) * (365.0 / k) - rate
     return out
 
 
@@ -381,8 +395,7 @@ def evaluate(data, bars, splits):
     b.update(
         h031_corr=h031_corr(days, data["futoi_daily"], sig),
         limitations=[
-            "raw_mix_imoex_scale_mismatch",
-            "incomplete_expiry_evidence",
+            "third_thursday_expiry_fallback",
             "uncertified_expiry_publication",
         ],
     )
@@ -424,10 +437,8 @@ def load(root):
         field = {"universe_pit": "effective_date", "forts_contracts": "first_observed"}.get(
             name, "tradedate"
         )
-        if name == "forts_contracts":
-            frame = frame.filter(
-                pl.col("assetcode") == "MIX", pl.col("expiry_date") <= date.fromisoformat(END)
-            )
+        if name in ("forts_contracts", "forts_daily"):
+            frame = standard_mix(frame)
         data[name] = frame.filter(pl.col(field).cast(pl.String) <= pl.lit(END)).collect()
     splits = {
         (r["date"], r["secid"])

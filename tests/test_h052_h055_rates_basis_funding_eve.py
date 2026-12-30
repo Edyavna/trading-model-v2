@@ -39,7 +39,9 @@ def inputs():
                 for i, d in enumerate(D)
             ]
         ),
-        forts_daily=daily("A", "B", "C").with_columns(pl.lit("MIX").alias("assetcode")),
+        forts_daily=daily("MXH4", "MXM4", "MXU4").with_columns(
+            pl.lit("MIX").alias("assetcode"), (8500 + pl.col("close") * 5).alias("close")
+        ),
         forts_contracts=pl.DataFrame(
             [
                 dict(
@@ -48,7 +50,7 @@ def inputs():
                     first_observed=D[0],
                     expiry_date=date.fromisoformat(D[0]) + timedelta(days=k),
                 )
-                for s, k in zip("ABC", [9, 10, 110], strict=True)
+                for s, k in zip(("MXH4", "MXM4", "MXU4"), [9, 10, 110], strict=True)
             ]
         ),
         futoi_daily=pl.DataFrame(
@@ -91,12 +93,12 @@ def test_curve_and_entry():
 def test_mix():
     data = inputs()
     f = data["forts_daily"].with_columns(
-        pl.when(pl.col("secid") == "B").then(10100.0).otherwise(200.0).alias("close")
+        pl.when(pl.col("secid") == "MXM4").then(10100.0).otherwise(20000.0).alias("close")
     )
     spot = dict.fromkeys(D, 100.0)
     rates = dict.fromkeys(ZERO, 0.12)
     spread = m.spreads(D, f, data["forts_contracts"], spot, rates)
-    assert spread[D[0]] == pytest.approx(100 * 36.5 - 0.12)
+    assert spread[D[0]] == pytest.approx(0.01 * 36.5 - 0.12)
     assert spread[D[1]] == pytest.approx(365 / 109 - 0.12)
     sig = m.basis(D, spread)
     assert D[3] not in sig and sig[D[4]] == pytest.approx(-sum(spread[d] for d in D[:5]) / 5)
@@ -152,11 +154,11 @@ def test_events():
     assert m.event_status(0.002, 0.0001, None, [1] * 4) == "diagnostic_fail"
 
 
-def test_report(tmp_path, monkeypatch):
+def synthetic_files(tmp_path, monkeypatch, data):
     monkeypatch.chdir(tmp_path)
     root = tmp_path / "data/processed"
     root.mkdir(parents=True)
-    for name, frame in inputs().items():
+    for name, frame in data.items():
         if name == "indices_daily":
             frame = pl.concat(
                 [frame, frame.head(1).with_columns(pl.lit("2025-12-31").alias("tradedate"))]
@@ -195,6 +197,11 @@ def test_report(tmp_path, monkeypatch):
     actions.parent.mkdir()
     actions.write_text('{"splits":[]}')
     pins = (m.digest(manifest), m.digest(actions))
+    return pins, bars
+
+
+def test_report(tmp_path, monkeypatch):
+    pins, bars = synthetic_files(tmp_path, monkeypatch, inputs())
     run = "rb-20000101-synthetic"
     for wrong in [(pins[0], "bad"), ("bad", pins[1])]:
         monkeypatch.setattr(m, "PINS", wrong)
@@ -214,6 +221,7 @@ def test_report(tmp_path, monkeypatch):
     track = a["etf_tracking"]["2024"]["SBMX"]
     assert track["N"] == len(D) - 1 and track["cumulative"] == pytest.approx(0.54)
     assert b["h031_corr"]["N"] == len(D) - 19
+    assert b["limitations"] == ["third_thursday_expiry_fallback", "uncertified_expiry_publication"]
     assert len(c["carry_diagnostics"]) == 3
     for x in c["carry_diagnostics"].values():
         assert x["N"] == x["N_pos"] == len(D) - 20
@@ -301,5 +309,94 @@ def test_mix_late_reference():
     contracts = data["forts_contracts"].with_columns(pl.lit(D[1]).alias("first_observed"))
     spread = m.spreads(D, data["forts_daily"], contracts, dict.fromkeys(D, 100.0), ZERO)
     assert D[0] not in spread and D[1] in spread
-    unknown = contracts.with_columns(pl.lit(None).alias("expiry_date"))
+    fallback = contracts.with_columns(pl.lit(None).alias("expiry_date"))
+    resolved = m.spreads(D, data["forts_daily"], fallback, dict.fromkeys(D, 100.0), ZERO)
+    assert D[0] not in resolved and D[1] in resolved
+    unknown = fallback.with_columns(pl.lit(None).alias("first_observed"))
     assert not m.spreads(D, data["forts_daily"], unknown, dict.fromkeys(D, 100.0), ZERO)
+
+
+def quote_mix(symbol, day, p, expiry):
+    quote = dict(secid=symbol, assetcode="MIX", tradedate=day, close=p)
+    ref = dict(secid=symbol, assetcode="MIX", first_observed=day, expiry_date=expiry)
+    return quote, ref
+
+
+def single(day, p, expiry, symbol="MXH4"):
+    q, r = quote_mix(symbol, day, p, expiry)
+    return m.spreads(
+        [day], pl.DataFrame([q]), pl.DataFrame([r]), {day: 3000.0}, {date.fromisoformat(day): 0.12}
+    )
+
+
+def test_mix_parity_and_exclusions():
+    d = "2024-01-03"
+    rate = 0.12
+    start = date.fromisoformat(d)
+    p = 300000 * (1 + rate * 30 / 365)
+    rows = [quote_mix("MXH4", d, p, start + timedelta(days=30))]
+    for symbol in ("MMH4", "MXI", "MXH4MXM4", "MXF4", "MXH40", "XMXH4", "MXH4x"):
+        rows.append(quote_mix(symbol, d, 30000.0, start + timedelta(days=10)))
+    quotes, refs = zip(*rows, strict=True)
+    out = m.spreads([d], pl.DataFrame(quotes), pl.DataFrame(refs), {d: 3000.0}, {start: rate})
+    assert out[d] == pytest.approx(0.0, abs=1e-14)
+    assert not single(d, p, None, "MMH4")
+    assert not single(d, p, None, "MXH4MXM4")
+
+
+@pytest.mark.parametrize("factor", [0.49999, 2.00001, 10.0, 100.0])
+def test_bad_mix_scale(factor):
+    with pytest.raises(ValueError, match="^MIX scale mismatch$"):
+        single("2024-01-03", 300000 * factor, date(2024, 3, 21))
+
+
+@pytest.mark.parametrize("factor", [0.5, 1.0, 2.0])
+def test_mix_scale_edges(factor):
+    d = "2024-01-03"
+    assert single(d, 300000 * factor, date(2024, 1, 13))[d] == pytest.approx(
+        (factor - 1) * 36.5 - 0.12
+    )
+
+
+@pytest.mark.parametrize(
+    ("symbol", "expiry"),
+    [
+        ("MXM2", "2022-06-16"),
+        ("MXU2", "2022-09-15"),
+        ("MXZ2", "2022-12-15"),
+        ("MXH3", "2023-03-16"),
+        ("MXH6", "2026-03-19"),
+    ],
+)
+def test_third_thursday(symbol, expiry):
+    expected = date.fromisoformat(expiry)
+    d = str(expected - timedelta(days=10)) if symbol != "MXH6" else "2025-12-30"
+    k = (expected - date.fromisoformat(d)).days
+    assert single(d, 303000.0, None, symbol)[d] == pytest.approx(0.01 * 365 / k - 0.12)
+    assert single(d, 303000.0, expected + timedelta(days=1), symbol)[d] == pytest.approx(
+        0.01 * 365 / (k + 1) - 0.12
+    )
+    if k == 10:
+        assert not single(str(expected - timedelta(days=9)), 303000.0, None, symbol)
+
+
+def test_load_mix_boundary(tmp_path, monkeypatch):
+    data = inputs()
+    rows = [
+        quote_mix("MXH6", "2025-12-30", 301000.0, date(2026, 3, 19)),
+        quote_mix("MXZ3", "2023-10-12", 301000.0, None),
+        quote_mix("MXM6", "2025-12-31", 301000.0, None),
+        quote_mix("MMH6", "2025-12-30", 30100.0, date(2026, 3, 19)),
+        quote_mix("MXZ5MXH6", "2025-12-01", 50.0, None),
+    ]
+    quotes, refs = zip(*rows, strict=True)
+    data.update(forts_daily=pl.DataFrame(quotes), forts_contracts=pl.DataFrame(refs))
+    pins, _ = synthetic_files(tmp_path, monkeypatch, data)
+    monkeypatch.setattr(m, "PINS", pins)
+    monkeypatch.setattr(m, "evaluate", lambda data, bars, splits: data)
+    loaded = m.load(tmp_path)
+    assert loaded["forts_daily"]["secid"].to_list() == ["MXH6", "MXZ3"]
+    assert loaded["forts_contracts"].select("secid", "expiry_date").rows() == [
+        ("MXH6", date(2026, 3, 19)),
+        ("MXZ3", None),
+    ]

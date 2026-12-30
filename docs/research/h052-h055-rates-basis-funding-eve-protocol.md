@@ -57,19 +57,17 @@ H=20, y=P(t+21)/P(t+1)−1−risk_free[t+1,t+21], контроль P(t)/P(t−20
 
 ## [H-053](../../experiments/hypotheses/H-053.md)
 
-P=MCFTR из indices_daily. На t из forts_daily выбирается MIX с close > 0
-и ближайшей архивной expiry_date из forts_contracts при dte ≥ 10 календарных
-дней, при равенстве по SECID. Требуется first_observed ≤ t, без заполнения неизвестных экспираций.
-Дата первого наблюдения не доказывает момент публикации срока контракта.
-Архивная expiry_date используется только для диагностики (uncertified_expiry_publication).
-spread=(MIX_close/IMOEX−1)×365/dte−RUSFAR/100 на t, s=−mean(spread[t−4..t]).
-Нужны все пять значений и ставка именно на каждую дату.
+P=MCFTR. В forts_daily и forts_contracts только MIX с SECID `^MX([HMUZ])([0-9])$`.
+На t нужны close > 0, first_observed ≤ t. Берём ближайшую экспирацию при
+dte ≥ 10 календарных дней, при равенстве по SECID. Приоритет у expiry_date,
+включая сроки после Dev. При null — третий четверг месяца H/M/U/Z (3/6/9/12)
+года 2020 + цифра кода. Возможны переносы, публикация не подтверждена
+(third_thursday_expiry_fallback, uncertified_expiry_publication).
+[MOEX](https://www.moex.com/ru/derivatives/futures-on-indices/mxz5).
 
-По решению владельца используется **сырой close без деления на 100**.
-Масштабы MIX и IMOEX несопоставимы. Это механическая проверка заданной формулы.
-Экономическая интерпретация как implied repo недопустима. Ограничения
-raw_mix_imoex_scale_mismatch и incomplete_expiry_evidence. Известны экспирации
-девяти контрактов, сохранён исходный знаменатель четырёх лет.
+q = (MIX_close/100)/IMOEX. Вне [0,5; 2] у кандидата расчёт прерывается.
+spread=(q−1)×365/dte−RUSFAR/100, s=−mean(spread[t−4..t]).
+Нужны все пять значений и ставка именно на каждую дату.
 
 h031_corr — N, Пирсон и Спирмен сигналов на общих датах без требования
 будущего таргета. H-031 из futoi_daily, MX, snapshot последней пары YUR/FIZ
