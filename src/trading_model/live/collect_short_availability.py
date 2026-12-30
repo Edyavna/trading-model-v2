@@ -35,6 +35,11 @@ def sample(client, account, ticker, info, phase, target):
                 short_capacity_rub=capacity, borrow_rate=None)
 
 
+def share_universe(instruments):
+    return {t: item for t, item in instruments.items()
+            if item.get("instrument_type", "share") == "share"}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("phase", choices=PHASES)
@@ -71,7 +76,7 @@ def main():
                     continue
                 time.sleep(max(delay, 0))
                 batches.extend(pool.submit(capture, ticker, info, target)
-                               for ticker, info in snapshot["instruments"].items())
+                               for ticker, info in share_universe(snapshot["instruments"]).items())
             for future in batches:
                 row = future.result()
                 append_rows(path, [row])

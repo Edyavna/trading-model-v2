@@ -5,11 +5,40 @@ import os
 from datetime import UTC, datetime, time, timedelta
 from pathlib import Path
 
-from .common import CACHE, atomic_json, finish, session_day
+from .common import CACHE, atomic_json, finish, quote, session_day
 from .preflight import open_client, print_check
 from .tinvest_client import BrokerError
 
 CONFIG = Path("configs/live.json")
+
+
+CATALOGS = {"etf": "Etfs", "currency": "Currencies", "share": "Shares"}
+FIELDS = ("uid", "figi", "shortEnabledFlag", "dshort", "dlong", "klong", "kshort",
+          "minPriceIncrement", "currency", "nominal")
+
+
+def resolve(rows, spec):
+    ticker, board = spec["ticker"], spec["class_code"]
+    kind = spec["instrument_type"]
+    matches = [r for r in rows if r["ticker"] == ticker and r["classCode"] == board
+               and r.get("currency") == spec.get("currency", "rub") == "rub"
+               and r.get("uid") and spec.get("uid", r["uid"]) == r["uid"]]
+    if len(matches) != 1:
+        return None
+    row = matches[0]
+    lot = str(row.get("lot"))
+    if not lot.isdecimal() or int(lot) <= 0:
+        return None
+    if kind == "currency" and quote(row.get("nominal") or {}) != 1:
+        return None
+    return dict({k: row.get(k) for k in FIELDS}, lot=int(lot), class_code=board,
+                instrument_type=kind, tape_audit=spec.get("tape_audit", True),
+                tape_ticker_cc=spec.get("tape_ticker_cc") or f"{ticker}_{board}")
+
+
+def coverage_error(instruments, extras):
+    shares = sum(i.get("instrument_type", "share") == "share" for i in instruments.values())
+    return shares < 25 or any(x["ticker"] not in instruments for x in extras)
 
 
 def warmup(client, day):
@@ -26,16 +55,32 @@ def warmup(client, day):
     if not snapshot["is_trading_day"]:
         atomic_json(CACHE, snapshot)
         return snapshot
-    tickers = json.loads(CONFIG.read_text(encoding="utf-8"))["tickers"]
-    shares = client.call("InstrumentsService/Shares", {"instrumentStatus": "INSTRUMENT_STATUS_BASE"})
-    fields = ("uid", "figi", "lot", "shortEnabledFlag", "dshort", "dlong", "klong", "kshort",
-              "minPriceIncrement")
-    by_ticker = {share["ticker"]: share for share in shares["instruments"]
-                 if share["classCode"] == "TQBR" and share["currency"] == "rub"}
-    instruments = {ticker: {key: by_ticker[ticker].get(key) for key in fields}
-                   for ticker in tickers if ticker in by_ticker}
-    instruments = {ticker: item for ticker, item in instruments.items()
-                   if item["uid"] and int(item["lot"] or 0) > 0}
+    settings = json.loads(CONFIG.read_text(encoding="utf-8"))
+    tickers = settings["tickers"]
+    extras = settings.get("extra_instruments", [])
+    specs = [dict(ticker=t, class_code="TQBR", instrument_type="share") for t in tickers]
+    names = set(tickers)
+    for spec in extras:
+        if spec["ticker"] in names:
+            raise ValueError("Duplicate instrument ticker")
+        if (spec["instrument_type"] not in CATALOGS or not spec["class_code"]
+                or not isinstance(spec.get("tape_audit", True), bool)):
+            raise ValueError("Invalid extra instrument")
+        names.add(spec["ticker"])
+    base = client.call("InstrumentsService/Shares", {"instrumentStatus": "INSTRUMENT_STATUS_BASE"})
+    catalogs, instruments = {}, {}
+    for spec in specs + extras:
+        kind = spec["instrument_type"]
+        rows = base["instruments"]
+        if spec["ticker"] not in tickers:
+            if kind not in catalogs:
+                catalogs[kind] = client.call("InstrumentsService/" + CATALOGS[kind], {
+                    "instrumentStatus": "INSTRUMENT_STATUS_ALL"})["instruments"]
+            rows = catalogs[kind]
+        item = resolve(rows, spec)
+        if item:
+            instruments[spec["ticker"]] = item
+    missing_extra = sorted(names - set(tickers) - instruments.keys())
     account = os.getenv("TINVEST_PAPER_ACCOUNT_ID")
     account_checked = False
     account_error = None
@@ -48,7 +93,8 @@ def warmup(client, day):
             account_checked = True
         except BrokerError as error:
             account_error = str(error)
-    snapshot.update(instruments=instruments, missing=sorted(set(tickers) - instruments.keys()),
+    snapshot.update(instruments=instruments, missing=sorted(names - instruments.keys()),
+                    missing_extra=missing_extra, extra_instruments=extras,
                     short_account_checked=account_checked, short_account_error=account_error,
                     http_version=client.http_version)
     atomic_json(CACHE, snapshot)
@@ -58,7 +104,9 @@ def warmup(client, day):
 def session(client, day):
     if CACHE.is_file():
         snapshot = json.loads(CACHE.read_text(encoding="utf-8"))
-        if snapshot["day"] == str(day):
+        extras = json.loads(CONFIG.read_text(encoding="utf-8")).get("extra_instruments", [])
+        if snapshot["day"] == str(day) and (not snapshot["is_trading_day"] or (
+                snapshot.get("extra_instruments", []) == extras and not snapshot.get("missing_extra"))):
             return snapshot
     return warmup(client, day)
 
@@ -74,7 +122,8 @@ def main():
     if not snapshot["is_trading_day"]:
         return finish(0, status="non_trading_day")
     count = len(snapshot["instruments"])
-    return finish(count, int(count < 25 or bool(snapshot.get("short_account_error"))))
+    bad = coverage_error(snapshot["instruments"], snapshot.get("extra_instruments", []))
+    return finish(count, int(bad or bool(snapshot.get("short_account_error"))))
 
 
 if __name__ == "__main__":

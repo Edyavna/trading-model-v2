@@ -1,5 +1,11 @@
 {
   "tickers": ["SBER", "SBERP", "GAZP", "LKOH", "ROSN", "TATN", "TATNP", "NVTK", "SNGS", "SNGSP", "VTBR", "T", "MOEX", "BSPB", "CBOM", "YDEX", "OZON", "VKCO", "PLZL", "GMKN", "NLMK", "CHMF", "MAGN", "ALRS", "PHOR", "MTSS", "RTKM", "AFLT", "IRAO", "LENT"],
+  "extra_instruments": [
+    {"ticker": "LQDT", "instrument_type": "etf", "class_code": "TQBR",
+     "uid": "8b348584-5f4b-4583-aa7a-313a31b01641", "currency": "rub", "tape_audit": true},
+    {"ticker": "GLDRUB_TOM", "instrument_type": "currency", "class_code": "CETS",
+     "uid": "258e2b93-54e8-4f2d-ba3d-a507c47e3ae2", "currency": "rub", "tape_audit": true}
+  ],
   "depth_fraction": 0.15,
   "excluded_sessions": ["2026-12-16"],
   "poll_seconds": 60,

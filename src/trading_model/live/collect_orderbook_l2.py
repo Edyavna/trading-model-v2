@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from .common import LIVE, MOSCOW, SIZES, append_rows, finish, quote, session_day, timestamp, utc_now
 from .preflight import open_client
 from .tinvest_client import BrokerError, L2Client
-from .warmup_instruments import CONFIG, session
+from .warmup_instruments import CONFIG, coverage_error, session
 
 
 def walk(levels, shares):
@@ -67,7 +67,11 @@ def get_book(client, ticker, info, phase, target):
 
 def _row(book, ticker, info, phase, target):
     row = book_metrics(book, int(info["lot"]), utc_now())
-    return dict(row, secid=ticker, uid=info["uid"], phase=phase, scheduled_at_utc=target.isoformat())
+    board = info.get("class_code", "TQBR")
+    return dict(row, secid=ticker, uid=info["uid"], phase=phase, scheduled_at_utc=target.isoformat(),
+                class_code=board, instrument_type=info.get("instrument_type", "share"),
+                tape_audit=info.get("tape_audit", True),
+                tape_ticker_cc=info.get("tape_ticker_cc") or f"{ticker}_{board}")
 
 
 POLL_SECONDS = 50
@@ -93,7 +97,7 @@ async def collect(client, instruments, path, phase, target, deadline):
 
 async def run_windows(settings, day, instruments, once):
     rows = skipped = 0
-    errors = int(len(instruments) < 25)
+    errors = int(coverage_error(instruments, settings.get("extra_instruments", [])))
     path = LIVE / "raw" / str(day) / "orderbook_l2.jsonl"
     clock = asyncio.get_running_loop().time
     if once:
