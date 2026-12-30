@@ -1,12 +1,12 @@
 ---
 date: 2026-12-10
 date_kind: created
-updated: 2026-12-30
+updated: 2026-12-31
 ---
 
 # Состояние ML Geek v2
 
-[H-056. SBMX / IMOEXF](docs/research/h056-sbmx-imoexf-carry-stage2-protocol.md) — предрегистрация Stage 2, 0 попыток.
+[H-056. SBMX / IMOEXF](docs/research/h056-sbmx-imoexf-carry-stage2-protocol.md#результаты) — `carry-20261231-dev`, `stage2_fail`. Sharpe 0,402, отставание от LQDT в 2024 году. Без допуска.
 
 Stage 1 без допуска. [H-027–044](docs/research/governance-history.md#h-027h-044) · [045–047](docs/research/h045-h047-vol-gold-protocol.md#результаты) · [048–051](docs/research/h048-h051-intraday-hi2-futoi-protocol.md#результаты) · [052–055](docs/research/h052-h055-rates-basis-funding-eve-protocol.md#результаты).
 
@@ -44,5 +44,5 @@ Stage 1 без допуска. [H-027–044](docs/research/governance-history.md
 <!-- registry:start -->
 ## Реестр экспериментов
 
-Прогонов: 22. `N_trials=65`.
+Прогонов: 23. `N_trials=66`.
 <!-- registry:end -->

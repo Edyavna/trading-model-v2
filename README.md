@@ -1,12 +1,12 @@
 ---
 date: 2026-12-10
 date_kind: created
-updated: 2026-12-30
+updated: 2026-12-31
 ---
 
 # ML Geek v2
 
-[H-056. SBMX / IMOEXF](docs/research/h056-sbmx-imoexf-carry-stage2-protocol.md) — предрегистрация Stage 2, 0 попыток.
+[H-056. SBMX / IMOEXF](docs/research/h056-sbmx-imoexf-carry-stage2-protocol.md#результаты) — `carry-20261231-dev`, `stage2_fail`. Sharpe 0,402, отставание от LQDT в 2024 году. Без допуска.
 
 [H-052–H-055](docs/research/h052-h055-rates-basis-funding-eve-protocol.md#результаты) — `rb-20261230-dev`, 4/4 `diagnostic_fail`, без допуска.
 
