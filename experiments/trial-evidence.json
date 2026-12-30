@@ -365,5 +365,28 @@
         "evaluated": true
       }
     }
+  },
+  {
+    "run_id": "rb-20261230-dev",
+    "main_sha": "2bf35b065d96a2a3dc429ebff069feb12b660244",
+    "report_sha256": "78dcc58d7d31e8d61a852a621d98bedbe76d7aa28946ecfcdb3238e2579278b2",
+    "results": {
+      "H-052": {
+        "status": "diagnostic_fail",
+        "evaluated": true
+      },
+      "H-053": {
+        "status": "diagnostic_fail",
+        "evaluated": true
+      },
+      "H-054": {
+        "status": "diagnostic_fail",
+        "evaluated": true
+      },
+      "H-055": {
+        "status": "diagnostic_fail",
+        "evaluated": true
+      }
+    }
   }
 ]
