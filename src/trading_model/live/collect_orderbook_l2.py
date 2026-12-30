@@ -24,6 +24,13 @@ def walk(levels, shares):
 
 
 def book_metrics(book, lot, received):
+    if not book.get("orderbookTs"):
+        if book.get("bids", []) == [] and book.get("asks", []) == []:
+            return dict(orderbook_ts_utc=None, received_at_utc=received.isoformat(),
+                        quote_age_ms=None, valid=False, lot=lot, depth_requested=20,
+                        bids=[], asks=[])
+        raise ValueError("Missing orderbookTs for nonempty book")
+
     def levels(side, reverse):
         values = [(quote(row["price"]), int(row["quantity"]) * lot) for row in book[side][:20]]
         if any(price <= 0 or quantity <= 0 for price, quantity in values):
@@ -95,6 +102,11 @@ async def collect(client, instruments, path, phase, target, deadline):
     return sum(bool(row.get("valid")) for row in rows), sum("error" in row for row in rows)
 
 
+def active_instruments(instruments, begin, end):
+    return {ticker: info for ticker, info in instruments.items()
+            if "windows_msk" not in info or [begin, end] in info["windows_msk"]}
+
+
 async def run_windows(settings, day, instruments, once):
     rows = skipped = 0
     errors = int(coverage_error(instruments, settings.get("extra_instruments", [])))
@@ -108,6 +120,7 @@ async def run_windows(settings, day, instruments, once):
 
     interval = timedelta(seconds=settings["poll_seconds"])
     for begin, end in settings["windows_msk"]:
+        active = active_instruments(instruments, begin, end)
         target = datetime.fromisoformat(f"{day}T{begin}").replace(tzinfo=MOSCOW)
         stop = datetime.fromisoformat(f"{day}T{end}").replace(tzinfo=MOSCOW)
         delay = (target - utc_now()).total_seconds()
@@ -122,7 +135,7 @@ async def run_windows(settings, day, instruments, once):
                 if left <= 0:
                     skipped += 1
                 else:
-                    count, failures = await collect(client, instruments, path, begin, target,
+                    count, failures = await collect(client, active, path, begin, target,
                                                     clock() + left)
                     rows += count
                     errors += failures

@@ -2,6 +2,7 @@
 import argparse
 import json
 import os
+import re
 from datetime import UTC, datetime, time, timedelta
 from pathlib import Path
 
@@ -15,6 +16,23 @@ CONFIG = Path("configs/live.json")
 CATALOGS = {"etf": "Etfs", "currency": "Currencies", "share": "Shares"}
 FIELDS = ("uid", "figi", "shortEnabledFlag", "dshort", "dlong", "klong", "kshort",
           "minPriceIncrement", "currency", "nominal")
+
+
+def validate_windows(spec, settings):
+    if "windows_msk" not in spec:
+        return
+    windows = spec["windows_msk"]
+    if not isinstance(windows, list) or not windows:
+        raise ValueError("Expected non-empty windows_msk")
+    seen = set()
+    for pair in windows:
+        if (not isinstance(pair, list) or len(pair) != 2
+                or not all(isinstance(t, str) and re.fullmatch(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]", t)
+                           for t in pair)
+                or pair[0] >= pair[1] or tuple(pair) in seen
+                or pair not in settings.get("windows_msk", [])):
+            raise ValueError("Invalid or unknown windows_msk interval")
+        seen.add(tuple(pair))
 
 
 def resolve(rows, spec):
@@ -31,9 +49,12 @@ def resolve(rows, spec):
         return None
     if kind == "currency" and quote(row.get("nominal") or {}) != 1:
         return None
-    return dict({k: row.get(k) for k in FIELDS}, lot=int(lot), class_code=board,
+    item = dict({k: row.get(k) for k in FIELDS}, lot=int(lot), class_code=board,
                 instrument_type=kind, tape_audit=spec.get("tape_audit", True),
                 tape_ticker_cc=spec.get("tape_ticker_cc") or f"{ticker}_{board}")
+    if "windows_msk" in spec:
+        item["windows_msk"] = spec["windows_msk"]
+    return item
 
 
 def coverage_error(instruments, extras):
@@ -66,6 +87,7 @@ def warmup(client, day):
         if (spec["instrument_type"] not in CATALOGS or not spec["class_code"]
                 or not isinstance(spec.get("tape_audit", True), bool)):
             raise ValueError("Invalid extra instrument")
+        validate_windows(spec, settings)
         names.add(spec["ticker"])
     base = client.call("InstrumentsService/Shares", {"instrumentStatus": "INSTRUMENT_STATUS_BASE"})
     catalogs, instruments = {}, {}
@@ -104,7 +126,10 @@ def warmup(client, day):
 def session(client, day):
     if CACHE.is_file():
         snapshot = json.loads(CACHE.read_text(encoding="utf-8"))
-        extras = json.loads(CONFIG.read_text(encoding="utf-8")).get("extra_instruments", [])
+        settings = json.loads(CONFIG.read_text(encoding="utf-8"))
+        extras = settings.get("extra_instruments", [])
+        for spec in extras:
+            validate_windows(spec, settings)
         if snapshot["day"] == str(day) and (not snapshot["is_trading_day"] or (
                 snapshot.get("extra_instruments", []) == extras and not snapshot.get("missing_extra"))):
             return snapshot
