@@ -6,17 +6,11 @@ updated: 2026-12-30
 
 # Состояние ML Geek v2
 
-[H-052–H-055](docs/research/h052-h055-rates-basis-funding-eve-protocol.md#результаты) — `rb-20261230-dev`, 4/4 `diagnostic_fail`, без допуска.
+[H-056. SBMX / IMOEXF](docs/research/h056-sbmx-imoexf-carry-stage2-protocol.md) — предрегистрация Stage 2, 0 попыток.
 
-[Облигации, БПИФ, ставки, ZCYC и вечные фьючерсы Dev](docs/research/dev-bonds-zcyc-etfs-funding.md)
+Stage 1 без допуска. [H-027–044](docs/research/governance-history.md#h-027h-044) · [045–047](docs/research/h045-h047-vol-gold-protocol.md#результаты) · [048–051](docs/research/h048-h051-intraday-hi2-futoi-protocol.md#результаты) · [052–055](docs/research/h052-h055-rates-basis-funding-eve-protocol.md#результаты).
 
-[RVI и GLDRUB_TOM](docs/research/rvi-gldrub-dev-data.md)
-
-[H-048–H-051](docs/research/h048-h051-intraday-hi2-futoi-protocol.md#результаты) — `ih-20261230-dev`, H-048 `diagnostic_pass`, остальные `diagnostic_fail`. Без допуска.
-
-[H-045–H-047](docs/research/h045-h047-vol-gold-protocol.md#результаты) — Stage 1, `vg-20261230-dev`, 3/3 `diagnostic_fail`, без допуска.
-
-[Итоги H-027–H-044](docs/research/governance-history.md#h-027h-044)
+[БПИФ, ставки и FORTS](docs/research/dev-bonds-zcyc-etfs-funding.md) · [RVI и золото](docs/research/rvi-gldrub-dev-data.md)
 
 [AlgoPack EQ за Dev](docs/research/algopack-eq-dev-collector.md) — обе витрины собраны, 36 498/36 498 активных пар PIT по точному коду. Время публикации не подтверждено.
 [Снимки MOEX ISS и AlgoPack через AlpineProxy](docs/research/moex-forward-logger.md)
@@ -45,7 +39,7 @@ updated: 2026-12-30
 
 ## Приёмка
 
-[Инженерный аудит](docs/roles/engineering-critic.md) перед коммитом. [Проверки веток](README.md#проверки-веток) сверяют документацию от общего предка. Для вершины PR база берётся из события, при push в `fix/**`, `feat/**`, `chore/**` — `origin/main`. Pre-commit вне `main` требует локальную ветку `main`. Режим detached HEAD блокирует запуск. На `main` push и хук работают без `--diff-base`. [Правила реестра](docs/adr/ADR-004.md).
+[Инженерный аудит](docs/roles/engineering-critic.md) перед коммитом. [Проверки веток](README.md#проверки-веток). [Правила реестра](docs/adr/ADR-004.md).
 
 <!-- registry:start -->
 ## Реестр экспериментов
