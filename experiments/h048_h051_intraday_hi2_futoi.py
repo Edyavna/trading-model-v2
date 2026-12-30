@@ -72,7 +72,7 @@ def members(frame, days):
     }
 
 
-def sessions(frame):
+def sessions(frame, *, start=START):
     local = pl.col("ts_utc").dt.convert_time_zone("Europe/Moscow")
     minute = local.dt.hour().cast(pl.Int16) * 60 + local.dt.minute()
     main = minute.is_between(600, 1120)
@@ -80,7 +80,7 @@ def sessions(frame):
     day = local.dt.date()
     data = (
         frame.filter(
-            day.is_between(date.fromisoformat(START), date.fromisoformat(END)),
+            day.is_between(date.fromisoformat(start), date.fromisoformat(END)),
             day.dt.weekday() <= 5,
             ~pl.col("is_synthesized"),
             pl.col("volume_shares") > 0,
@@ -377,6 +377,19 @@ def digest(path):
     ).hexdigest()
 
 
+def minute_bars(root, files, *, start=START):
+    bars = {}
+    for path in sorted(files):
+        if re.fullmatch(r"data/processed/bars_1m/202[2-5]/[^/]+\.parquet", path):
+            batch = sessions(pl.scan_parquet(root / path), start=start)
+            if bars.keys() & batch.keys():
+                raise ValueError("Duplicate session")
+            bars.update(batch)
+    if not bars:
+        raise ValueError("No minute coverage")
+    return bars
+
+
 def load(root):
     manifest = root / "data/manifest.json"
     actions = root / "configs/equity_action_evidence.json"
@@ -394,15 +407,7 @@ def load(root):
         data[name] = pl.read_parquet(root / path)
     if len(series(data["indices_daily"], "IMOEX")) != EXPECTED_DAYS:
         raise ValueError("Invalid calendar")
-    bars = {}
-    for path in sorted(files):
-        if re.fullmatch(r"data/processed/bars_1m/202[2-5]/[^/]+\.parquet", path):
-            batch = sessions(pl.scan_parquet(root / path))
-            if bars.keys() & batch.keys():
-                raise ValueError("Duplicate session")
-            bars.update(batch)
-    if not bars:
-        raise ValueError("No minute coverage")
+    bars = minute_bars(root, files)
     splits = {(r["date"], r["secid"]) for r in json.loads(actions.read_bytes())["splits"]}
     return evaluate(data, bars, splits)
 

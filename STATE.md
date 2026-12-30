@@ -6,6 +6,8 @@ updated: 2026-12-30
 
 # Состояние ML Geek v2
 
+[H-052–H-055](docs/research/h052-h055-rates-basis-funding-eve-protocol.md) — предрегистрация, 0 попыток.
+
 [Облигации, БПИФ, ставки, ZCYC и вечные фьючерсы Dev](docs/research/dev-bonds-zcyc-etfs-funding.md)
 
 [RVI и GLDRUB_TOM](docs/research/rvi-gldrub-dev-data.md)
