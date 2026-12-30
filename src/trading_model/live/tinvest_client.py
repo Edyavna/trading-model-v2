@@ -14,6 +14,7 @@ HOST = "https://invest-public-api.tbank.ru"
 DEFAULT_CA = Path("configs/Russian_Trusted_Root_CA.cer")
 PREFIX = "/rest/tinkoff.public.invest.api.contract.v1."
 ALLOWED = frozenset({
+    "InstrumentsService/Etfs", "InstrumentsService/Currencies",
     "InstrumentsService/Shares", "InstrumentsService/GetInstrumentBy",
     "InstrumentsService/GetDividends", "InstrumentsService/TradingSchedules",
     "MarketDataService/GetOrderBook", "MarketDataService/GetOrderBooks",

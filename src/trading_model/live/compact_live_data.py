@@ -24,11 +24,18 @@ def partitions(kind, through, root=LIVE):
         for row in read_rows(path):
             if "error" in row:
                 counts[(str(day), row["secid"], row["phase"], "error")] += 1
-            if not all(row.get(field) for field in KEY):
+            empty = (row.get("valid") is False and "error" not in row
+                     and row.get("bids") == [] and row.get("asks") == []
+                     and "orderbook_ts_utc" in row and row["orderbook_ts_utc"] is None)
+            if not row.get("secid") or not row.get("received_at_utc"):
                 continue
-            stamp, received = (timestamp(row[field]) for field in KEY[1:])
-            if row.get("valid") and (not 0 <= (received - stamp).total_seconds() <= 5):
-                raise ValueError("Invalid fresh snapshot timestamp")
+            if not empty and not row.get("orderbook_ts_utc"):
+                continue
+            received = timestamp(row["received_at_utc"])
+            if not empty:
+                stamp = timestamp(row["orderbook_ts_utc"])
+                if row.get("valid") and not 0 <= (received - stamp).total_seconds() <= 5:
+                    raise ValueError("Invalid fresh snapshot timestamp")
             key = tuple(row[field] for field in KEY)
             if key not in rows:
                 counts[(str(day), row["secid"], row["phase"], bool(row["valid"]))] += 1

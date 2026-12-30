@@ -14,7 +14,8 @@ from .preflight import open_client
 from .tinvest_client import BrokerError
 
 
-def parse_tape(payload, ticker, day):
+def parse_tape(payload, ticker, day, class_code="TQBR", ticker_cc=None):
+    expected_cc = ticker_cc or f"{ticker}_{class_code}"
     if payload.startswith(bytes((31, 139))):
         payload = gzip.decompress(payload)
     elif is_zipfile(io.BytesIO(payload)):
@@ -26,7 +27,7 @@ def parse_tape(payload, ticker, day):
     rows = csv.DictReader(io.StringIO(payload.decode("utf-8-sig")))
     trades = []
     for row in rows:
-        if row["TICKER_CC"] != f"{ticker}_TQBR" or row["TRADE_SOURCE"] != "EXCHANGE":
+        if row["TICKER_CC"] != expected_cc or row["TRADE_SOURCE"] != "EXCHANGE":
             continue
         stamp = timestamp(row["TRADE_TS"])
         price, lots = float(row["PRICE"]), int(row["QUANTITY"])
@@ -65,6 +66,12 @@ def compare(signal, book, trades, times):
     return result
 
 
+def tape_identity(row, ticker):
+    board = row.get("class_code", "TQBR")
+    return (row["uid"], board, row.get("instrument_type", "share"),
+            row.get("tape_ticker_cc") or f"{ticker}_{board}", row.get("tape_audit", True))
+
+
 def audit(client, day, instruments, root=LIVE):
     raw = root / "raw" / str(day)
     books, signals = defaultdict(list), defaultdict(list)
@@ -75,6 +82,7 @@ def audit(client, day, instruments, root=LIVE):
         if timestamp(row["signal_ts_utc"]).astimezone(MOSCOW).date() == day:
             signals[row["secid"]].append(row)
     report, failures = [], {}
+    skipped = []
     expected = sum(map(len, signals.values()))
     covered = 0
     for ticker in sorted(books.keys() | signals.keys()):
@@ -94,8 +102,20 @@ def audit(client, day, instruments, root=LIVE):
                              source="l2_observation"), book)
                        for book in series for side in ("buy", "sell")]
         try:
-            identifier = series[0]["uid"] if series else instruments[ticker]["uid"]
-            trades = parse_tape(client.history(day, identifier), ticker, day)
+            info = instruments.get(ticker, {})
+            first = series[0] if series else {}
+            if len({tape_identity(row, ticker) for row in series}) > 1:
+                raise ValueError("Conflicting tape identities")
+            if first and (info.get("uid", first["uid"]) != first["uid"] or
+                          info.get("class_code", first.get("class_code", "TQBR"))
+                          != first.get("class_code", "TQBR")):
+                info = {}
+            meta = {**first, **info}
+            if meta.get("tape_audit", True) is False:
+                skipped.append(ticker)
+                continue
+            trades = parse_tape(client.history(day, meta["uid"]), ticker, day,
+                                meta.get("class_code", "TQBR"), meta.get("tape_ticker_cc"))
             if not trades:
                 raise ValueError("Empty exchange tape")
             tape_times = [item[0] for item in trades]
@@ -110,7 +130,7 @@ def audit(client, day, instruments, root=LIVE):
         signal_coverage_pct=100 * covered / expected if expected else None,
         matched_model_1m=len(deviations), median_model_minus_tape_1m_bps=(
             statistics.median(deviations) if deviations else None),
-        observations=report, failures=failures))
+        observations=report, failures=failures, skipped_tape_audit=sorted(skipped)))
     return len(report), len(failures)
 
 
