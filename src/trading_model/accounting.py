@@ -37,6 +37,8 @@ class AccountingConfig:
     lqdt_participation: float = .02
     require_workday_for_estimate: bool = False
 
+    segregated_im: bool = False
+
     def __post_init__(self):
         if (self.target_aum_rub <= 0 or not .15 <= self.ruble_buffer_fraction <= .20
                 or not 0 <= self.lqdt_haircut < 1 or not 0 <= self.tax_low <= self.tax_high < 1
@@ -45,7 +47,7 @@ class AccountingConfig:
                 or self.short_dividend_tax_deductible and not (self.short_dividend_tax_basis or "").strip()
                 or self.margin_mode not in {"historical", "tariff_scenario", "legacy"}
                 or self.margin_plan not in {"investor", "trader", "premium"}
-                or self.cash_mode not in {"zero", "lqdt", "legacy_rusfar"}
+                or self.cash_mode not in {"cash_zero", "zero", "lqdt", "legacy_rusfar"}
                 or not 0 < self.maintenance_margin_fraction <= 1
                 or self.spot_long_initial_margin is not None and not 0 < self.spot_long_initial_margin <= 1
                 or not 0 <= self.lqdt_tax_rate < 1
@@ -79,6 +81,7 @@ class PortfolioLedger:
         self.instruments = dict(instruments)
         self.cash_rub = settings.target_aum_rub
         self.lqdt_rub = 0.
+        self.fund_turnover = self.fund_spread = 0.
         self.lqdt_units = 0
         self.lqdt_mark = 0.
         self.lqdt_basis_rub = 0.
@@ -176,12 +179,14 @@ class PortfolioLedger:
         return sum(amount for _, amount in self.lqdt_pending_sales)
 
     def cash_reserve(self, *, futures_order=False):
+        if self.settings.segregated_im:
+            return 0.  # Cash sleeve includes full IM, no second reserve.
         active = (futures_order or self.settings.cash_mode == "lqdt" or self.lqdt_rub > 0
                   or any(self.instruments[ticker].futures for ticker in self.positions))
         return self.settings.ruble_buffer_fraction * self.settings.target_aum_rub if active else 0.
 
     def _cash_committed(self, margin, *, futures_order=False):
-        collateral = self.lqdt_rub * (1 - self.settings.lqdt_haircut)
+        collateral = 0. if self.settings.segregated_im else self.lqdt_rub * (1 - self.settings.lqdt_haircut)
         return (self.cash_reserve(futures_order=futures_order) + self.dividend_payable_rub
                 + self.tax_liability_rub + self.tax_due() + max(0., margin - collateral))
 
@@ -444,6 +449,8 @@ class PortfolioLedger:
             self.lqdt_order = max(0, floor(-deficit / gross_buy))
 
     def _sellable_lqdt_units(self):
+        if self.settings.segregated_im:
+            return self.lqdt_units
         cash_collateral = max(0., self.cash_rub - self.cash_reserve() - self.dividend_payable_rub
                               - self.tax_liability_rub - self.tax_due())
         required_fund_collateral = max(0., self.margin() - cash_collateral)
@@ -467,6 +474,8 @@ class PortfolioLedger:
             if qty:
                 cost = qty * (price + unit_fee)
                 self.lqdt_units += qty
+                self.fund_turnover += qty * price
+                self.fund_spread += qty * abs(price - quote.close)
                 self.lqdt_basis_rub += cost
                 self.cash_rub -= cost
                 self.total_fees_rub += qty * unit_fee
@@ -480,6 +489,8 @@ class PortfolioLedger:
                 basis = self.lqdt_basis_rub * qty / self.lqdt_units
                 proceeds = qty * price - fee
                 self.lqdt_units -= qty
+                self.fund_turnover += qty * price
+                self.fund_spread += qty * abs(price - quote.close)
                 self.lqdt_basis_rub -= basis
                 pnl = proceeds - basis
                 self.lqdt_realized_year_rub += pnl
@@ -490,6 +501,8 @@ class PortfolioLedger:
                 self.lqdt_pending_sales.append(
                     (self.cash_session_number + self.settings.lqdt_settlement_sessions, proceeds))
                 self.cashflows.append((quote.ts, quote.source_secid, "lqdt_sale_pending", proceeds))
+        if self.settings.segregated_im and not self.lqdt_units:
+            self.lqdt_cash_target = 0.
         self.lqdt_rub = self.lqdt_units * quote.close
         self._schedule_lqdt()
         self.check_margin()
