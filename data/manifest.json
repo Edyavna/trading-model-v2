@@ -4141,6 +4141,33 @@
       "commands": [
         "uv run --locked python scripts/collectors/download_algopack_hi2_dev.py"
       ]
+    },
+    {
+      "path": "data/processed/bonds_etfs_daily.parquet",
+      "sha256": "c7f33f3c651f71a1f810e60302219cba2c95cd1b1165f8dc3814835a8dbc9298",
+      "kind": "daily_or_reference",
+      "rows": 6755,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_dev_markets.py"
+      ]
+    },
+    {
+      "path": "data/processed/macro_rates_zcyc_daily.parquet",
+      "sha256": "a42e6884c8441590eed9d9ca0912a66490f4b8e967688ce24f3a0b13ba2b1a9a",
+      "kind": "daily_or_reference",
+      "rows": 17573,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_dev_markets.py"
+      ]
+    },
+    {
+      "path": "data/processed/forts_perpetual_daily.parquet",
+      "sha256": "1b8f15953390a5d5797133c22f299da84d93d7b22f35e030cf9fbc87e658b84f",
+      "kind": "daily_or_reference",
+      "rows": 3692,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_dev_markets.py"
+      ]
     }
   ]
 }
