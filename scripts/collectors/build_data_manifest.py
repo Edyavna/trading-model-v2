@@ -15,7 +15,9 @@ ACTIONS = ("build_verified_dividends.py", "download_public_dividends.py",
            "download_public_dividend_calendar.py", "reconcile_public_actions.py")
 FORTS = ("download_forts_daily.py --ca-file <MOEX_CA>", "build_forts_tables.py",
          "apply_forts_expiry_evidence.py --fill-history --ca-file <MOEX_CA>")
-DAILY = {**dict.fromkeys(("stocks_daily", "universe_pit", "indices_daily", "risk_free_daily",
+MARKETS = ("bonds_etfs_daily", "macro_rates_zcyc_daily", "forts_perpetual_daily")
+DAILY = {**dict.fromkeys(MARKETS, ("download_dev_markets.py",)),
+         **dict.fromkeys(("stocks_daily", "universe_pit", "indices_daily", "risk_free_daily",
                           "sector_membership"), (ISS,)),
          **dict.fromkeys(("forts_daily", "forts_contracts", "commodities_rub_daily"), FORTS),
          **dict.fromkeys(("stocks_daily_adjusted", "dividends_reconciled", "dividends_unresolved"), ACTIONS),
@@ -119,9 +121,12 @@ def register_daily(names):
     print(f"Manifest: {len(previous['files'])} files")
 
 
-def main(*, register_algopack_eq=False, register_rvi_gldrub=False, register_cny_futoi_hi2=False):
+def main(*, register_algopack_eq=False, register_rvi_gldrub=False, register_cny_futoi_hi2=False,
+         register_dev_markets=False):
     if OUT.is_symlink() or OUT.is_junction() or OUT.parent.is_symlink() or OUT.parent.is_junction():
         raise ValueError("Linked data roots are not supported")
+    if register_dev_markets:
+        return register_daily(MARKETS)
     if register_cny_futoi_hi2:
         return register_daily(("cnyrub_daily", "futoi_extended_daily", "algopack_hi2_daily"))
     if register_algopack_eq:
@@ -209,4 +214,5 @@ if __name__ == "__main__":
                        help="Register only RVI and GLDRUB_TOM without price analysis")
     group.add_argument("--register-cny-futoi-hi2", action="store_true",
                        help="Register CNY, extended FUTOI and HI2 only")
+    group.add_argument("--register-dev-markets", action="store_true")
     main(**vars(parser.parse_args()))
