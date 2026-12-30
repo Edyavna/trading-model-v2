@@ -8,6 +8,8 @@ updated: 2026-12-30
 
 [RVI и GLDRUB_TOM](docs/research/rvi-gldrub-dev-data.md)
 
+[H-048–H-051](docs/research/h048-h051-intraday-hi2-futoi-protocol.md) — Step 1, N_trials = 0.
+
 [H-045–H-047](docs/research/h045-h047-vol-gold-protocol.md#результаты) — Stage 1, `vg-20261230-dev`, 3/3 `diagnostic_fail`, без допуска.
 
 [Итоги H-027–H-044](docs/research/governance-history.md#h-027h-044)
