@@ -72,3 +72,33 @@ def test_leaderboard_keeps_later_header_date_only(tmp_path):
     page.write_text(expected + "updated: 2027-01-01\n", encoding="utf-8")
     sync(tmp_path)
     assert page.read_text(encoding="utf-8") == expected
+
+
+def test_single_horizon_evidence_and_count(tmp_path):
+    from scripts.sync_registry import snapshot
+
+    folder = tmp_path / "artifacts" / "runs" / "example"
+    folder.mkdir(parents=True)
+    evidence = tmp_path / "experiments" / "trial-evidence.json"
+    evidence.parent.mkdir()
+    results = {
+        "H-048": {"status": "inconclusive", "horizon": 1},
+        "H-049": {"status": "inconclusive", "horizon": 10},
+        "H-050": {"status": "inconclusive", "horizon": 1, "evaluated": False},
+        "H-051": {"status": "inconclusive"},
+    }
+    report = {"run_id": folder.name, "results": results}
+    (folder / "report.json").write_text(json.dumps(report), encoding="utf-8")
+    expected = {
+        key: {"status": "inconclusive", "evaluated": key in {"H-048", "H-049"}}
+        for key in results
+    }
+    evidence.write_text(json.dumps([{"run_id": folder.name, "results": expected}]), encoding="utf-8")
+    rows, runs, trials = snapshot(tmp_path)
+    previous = 0
+    for row in rows:
+        print(results[row["hypothesis"]], "trial delta", row["n_trials"] - previous)
+        previous = row["n_trials"]
+    assert (runs, trials) == (1, 2)
+    assert [row["n_trials"] for row in rows] == [1, 2, 2, 2]
+    assert snapshot(tmp_path, local=False) == (rows, runs, trials)

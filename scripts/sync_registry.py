@@ -13,6 +13,10 @@ START = "<!-- registry:start -->"
 END = "<!-- registry:end -->"
 
 
+def is_evaluated(item):
+    return item.get("evaluated", "horizon" in item or "horizons" in item)
+
+
 def snapshot(root, *, local=True):
     artifacts = root / "artifacts"
     reports = {}
@@ -43,7 +47,7 @@ def snapshot(root, *, local=True):
         reports[run_id] = report
         if run_id in archived:
             results = {
-                hypothesis: {"status": item["status"], "evaluated": item.get("evaluated", "horizons" in item)}
+                hypothesis: {"status": item["status"], "evaluated": is_evaluated(item)}
                 for hypothesis, item in report["results"].items()
             }
             if results != archived[run_id]["results"]:
@@ -53,7 +57,7 @@ def snapshot(root, *, local=True):
     count = 0
     for run_id, report in sorted(reports.items()):
         for hypothesis, item in sorted(report["results"].items()):
-            evaluated = item.get("evaluated", "horizons" in item)
+            evaluated = is_evaluated(item)
             status = item["status"]
             if not isinstance(evaluated, bool) or not re.fullmatch(r"H-\d{3}", hypothesis):
                 raise ValueError(f"Invalid result for {hypothesis} in {run_id}")
