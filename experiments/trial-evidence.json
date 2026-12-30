@@ -388,5 +388,16 @@
         "evaluated": true
       }
     }
+  },
+  {
+    "run_id": "carry-20261231-dev",
+    "main_sha": "80c1e175175c798bf8359e5935a263cfef32a4f5",
+    "report_sha256": "a4b60b9b9569ce71cb1c9f9b024ee7c3d98017ebe420d69fe42da76033e5d32a",
+    "results": {
+      "H-056": {
+        "status": "stage2_fail",
+        "evaluated": true
+      }
+    }
   }
 ]
