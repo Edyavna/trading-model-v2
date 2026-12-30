@@ -8,7 +8,7 @@ updated: 2026-12-30
 
 [RVI и GLDRUB_TOM](docs/research/rvi-gldrub-dev-data.md)
 
-[H-048–H-051](docs/research/h048-h051-intraday-hi2-futoi-protocol.md) — Step 1, N_trials = 0.
+[H-048–H-051](docs/research/h048-h051-intraday-hi2-futoi-protocol.md#результаты) — `ih-20261230-dev`, H-048 `diagnostic_pass`, остальные `diagnostic_fail`. Без допуска.
 
 [H-045–H-047](docs/research/h045-h047-vol-gold-protocol.md#результаты) — Stage 1, `vg-20261230-dev`, 3/3 `diagnostic_fail`, без допуска.
 
@@ -46,5 +46,5 @@ updated: 2026-12-30
 <!-- registry:start -->
 ## Реестр экспериментов
 
-Прогонов: 20. `N_trials=57`.
+Прогонов: 21. `N_trials=61`.
 <!-- registry:end -->
