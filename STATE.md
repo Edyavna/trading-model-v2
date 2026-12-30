@@ -33,7 +33,7 @@ updated: 2026-12-30
 - [H-019](docs/research/h019-controlled-rerun.md) — контролируемый повтор завершён, `inconclusive`. Все парные 95% интервалы включают ноль.
 - [H-021](docs/research/h021-reproducibility.md) остаётся диагностикой с закреплённым входом. [H-022](experiments/hypotheses/H-022.md) предзарегистрирована на forward 2027, 0 попыток.
 - [Движок](docs/research/step22-backtest-engine.md) учитывает пустые бары, часы тикеров, L2-стресс и CPCV/PBO. [Учёт](docs/research/step25-portfolio-accounting.md) разделяет право и выплату, кэш 0%, LQDT, долг НДФЛ и маржин-колл.
-- Live L2. Сессия 16.12.2026 исключена из профиля из-за отставания часов и потерь связи. 18.12 через Alpine прошли Probe, Warmup и история SBER. Порог A — минимум 3 чистые полные сессии, перезагрузка Windows и реконнект Fixnet. Порог B — 10–20 чистых сессий для калибровки. Paper заблокирован. [Preflight](docs/research/step21-live-execution.md#preflight).
+- Live L2. Сессия 16.12.2026 исключена из профиля из-за отставания часов и потерь связи. 18.12 через Alpine прошли Probe, Warmup и история SBER. [Порог A](docs/research/governance-history.md#порог-a) закрыт 30.12.2026 (3/3). Порог B — 7/10–20 сессий L2, 6 с успешным PostMarket, нужен живой L2 денежного фонда. Paper заблокирован. [Preflight](docs/research/step21-live-execution.md#preflight).
 
 ## Приёмка
 
