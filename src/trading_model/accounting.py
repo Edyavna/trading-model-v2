@@ -156,6 +156,12 @@ class PortfolioLedger:
                 + max(0., taxable - threshold) * self.settings.tax_high
                 if self.settings.apply_income_tax else 0.)
 
+    def liquidation_tax_increment(self, spot_gain):
+        """Additional progressive tax only, leaving settled years and booked tax intact."""
+        base = self.taxable + max(0., self.lqdt_realized_year_rub)
+        gain = spot_gain + self.lqdt_rub - self.lqdt_basis_rub
+        return max(0., self.tax_for(base + gain) - self.tax_for(base))
+
     def tax_due(self):
         fund = (max(0., self.lqdt_realized_year_rub) * self.settings.lqdt_tax_rate
                 if self.settings.apply_income_tax else 0.)

@@ -108,15 +108,17 @@ class BacktestEngine:
             raise ValueError("Expected dated spot lots and fixed opening spread")
         return self._run(None, dataset, {}, opening_candidate=candidate, regimes=regimes)
 
-    def run_daily_targets(self, dataset, policy, sessions, im_fraction, *, all_in=False):
+    def run_daily_targets(self, dataset, policy, sessions, im_fraction, *, all_in=False, with_pending=False):
         """Close decisions, next eligible close execution, daily clearing even between decisions."""
         if not 0 < im_fraction <= 1 or self.config.execution.signal_delay_bars != 1:
             raise ValueError("Invalid daily margin or delay")
-        return self._run(None, dataset, {}, daily=(policy, frozenset(sessions), im_fraction, all_in))
+        return self._run(None, dataset, {}, daily=(policy, frozenset(sessions), im_fraction, all_in, with_pending))
 
     def _run(self, strategy, dataset, rebalances, *, opening_candidate=None, regimes=None, daily=None):
         target = None
         ledger = PortfolioLedger(self.config.accounting, self.instruments, business_days=dataset.business_days)
+        funded = bool(daily and not daily[3] and ledger.settings.cash_mode == "lqdt"
+                      and all(not spec.futures for spec in ledger.instruments.values()))
         timeline = dataset.bars if dataset._ordered_bars else sorted(
             dataset.bars, key=lambda bar: (bar.end, bar.secid))
         index = MarketIndex(dataset, timeline)
@@ -281,7 +283,7 @@ class BacktestEngine:
             book.execute_pending(bars, index)
             worst = book.mark_and_exit(bars)
             if daily:
-                policy, sessions, fraction, all_in = daily
+                policy, sessions, fraction, all_in, with_pending = daily
                 for ticker, bar in bars.items():
                     spec = ledger.instruments[ticker]
                     if spec.futures:
@@ -295,8 +297,9 @@ class BacktestEngine:
             book.reduce_margin(bars)
             book.apply_events(ts, number)
             if daily and day in sessions and target:
-                book.execute_daily(target, bars, all_in)
-                target = None
+                retry = book.execute_daily(target, bars, all_in, funded)
+                if not retry:
+                    target = None
             book.refresh_margin(ts)
             if ts in rebalances:
                 rebalance = rebalances[ts]
@@ -321,9 +324,12 @@ class BacktestEngine:
                         ledger.request_lqdt_cash(ledger.cash_rub + ledger.lqdt_rub)
                     book.release_fund = False
                 if not book.margin_call_ts and ledger.equity() > 0:
-                    quantities = policy(day, bars, ledger)
+                    quantities = (policy(day, bars, ledger, target is not None) if with_pending
+                                  else policy(day, bars, ledger))
                     if quantities:
                         target = TargetRebalance(decision, dict(quantities))
+                if funded:
+                    book.reserve_spot_cash(target, bars)
         apply_cash_quotes(datetime.combine(ledger.day, time.max, MOSCOW), number)
         if plans:
             raise ValueError("Missing valuation day for opening")
@@ -358,6 +364,10 @@ class BacktestEngine:
             spec, mark = ledger.instruments[ticker], ledger.marks[ticker]
             terminal[ticker] = dict(quantity=position.qty, price=mark,
                                     unrealized_rub=position.qty * (mark - position.basis) * spec.multiplier)
+        if daily and ledger.settings.cash_mode == "lqdt":
+            gain = sum(row["unrealized_rub"] for t, row in terminal.items()
+                       if not ledger.instruments[t].futures)
+            counters["liquidation_tax_increment"] = ledger.liquidation_tax_increment(gain)
         counters["unknown_sector_exposure"] = sum(
             abs(row["quantity"] * row["price"] * ledger.instruments[t].multiplier)
             for t, row in terminal.items() if known_sector(sectors, t) is None)
@@ -759,10 +769,37 @@ class _Simulation:
             if remaining:
                 self.skip(day, t, reason, abs(remaining)*q.open)
 
-    def execute_daily(self, target, bars, all_in):
-        """Atomic long spot / short future. A lone spot control may spend its full budget."""
+    def reserve_spot_cash(self, target, bars):
+        """Refresh only after today's fund print. Orders first trade tomorrow."""
+        ledger = self.ledger
+        ledger.lqdt_cash_target = 0.
+        if target:
+            net = 0.
+            cfg = self.engine.execution.config
+            for t, qty in target.quantities.items():
+                delta = qty - ledger.quantity(t)
+                if delta:
+                    side = 1 if delta > 0 else -1
+                    spread = cfg.spread_multiplier * self.engine.execution.spread(bars[t]) + cfg.extra_bps
+                    mark = bars[t].close * ledger.instruments[t].multiplier
+                    net += delta * mark * (1 + side * spread / 10000) * (1 + side * cfg.commission_bps / 10000)
+            reserved = ledger.cash_rub - ledger.available_cash()
+            required = min(ledger.cash_rub + ledger.lqdt_rub, max(0., net) * 1.05 + reserved)
+            if required > 0:
+                ledger.request_lqdt_cash(required)
+                return
+            # A sale-funded basket still needs protection from the automatic sweep.
+            if ledger.cash_rub > 0:
+                ledger.request_lqdt_cash(ledger.cash_rub)
+                return
+        ledger._schedule_lqdt()
+
+    def execute_daily(self, target, bars, all_in, funded=False):
+        """Only unhedged spot orders may span sessions. Keep the original target."""
         trial = deepcopy(self.ledger)
         fills = []
+        retry = False
+        waiting_sale = False
         if set(target.quantities) != set(bars):
             raise ValueError("Incomplete daily basket")
         for ticker in sorted(bars, key=lambda t: (abs(target.quantities[t]) > abs(trial.quantity(t)), t)):
@@ -782,19 +819,45 @@ class _Simulation:
             if not qty:
                 continue
             fill = self.fill_bar(bar, qty, target.signal_ts, "daily", bar.close, bar.end)
-            if fill is None or fill.qty != qty:
-                return self.skip(trial.day, ticker, "capacity", abs(qty) * bar.close * spec.multiplier)
+            if fill is None or (not funded and fill.qty != qty):
+                self.skip(trial.day, ticker, "capacity", abs(qty) * bar.close * spec.multiplier)
+                return funded
+            partial = fill.qty != qty
+            if partial:
+                self.skip(trial.day, ticker, "capacity", abs(qty - fill.qty) * bar.close * spec.multiplier)
+                waiting_sale |= qty < 0
+            if funded and qty > 0 and not trial.can_open(fill):
+                if trial.lqdt_units or trial.lqdt_pending_sales or waiting_sale:
+                    reason = "capacity_wait" if waiting_sale else "fund_settlement"
+                    self.skip(trial.day, ticker, reason, fill.notional)
+                    retry = True
+                    continue
+                lot = spec.lot
+                unit = (fill.notional + fill.commission) / fill.qty
+                affordable = min(fill.qty, floor(trial.available_cash() / (unit * lot)) * lot)
+                limited = fill.qty
+                while affordable > 0:
+                    fill = self.fill_bar(bar, affordable, target.signal_ts, "daily", bar.close, bar.end)
+                    if fill is not None and trial.can_open(fill):
+                        break
+                    affordable -= lot
+                self.skip(trial.day, ticker, "cash_limit", (limited - affordable) * bar.close * spec.multiplier)
+                if not affordable:
+                    continue
+            else:
+                retry |= partial
             if abs(desired) > abs(trial.quantity(ticker)) and not trial.can_open(fill):
                 self.release_fund = True
                 return self.skip(trial.day, ticker, "cash_or_im", fill.notional)
             trial.apply(fill)
             trial.marks[ticker] = bar.close
-            fills.append((fill, bar))
-        for fill, bar in fills:
-            self.book_fill(fill, bar, fill.qty)
+            fills.append((fill, bar, qty if partial else fill.qty))
+        for fill, bar, requested in fills:
+            self.book_fill(fill, bar, requested)
             self.ledger.marks[bar.secid] = bar.close
         if fills:
             self.counters["rebalances"] += 1
+        return retry
 
     def execute_targets(self, rebalance, bars, index):
         deltas = []
