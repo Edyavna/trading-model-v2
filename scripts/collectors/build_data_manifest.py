@@ -21,6 +21,9 @@ DAILY = {**dict.fromkeys(("stocks_daily", "universe_pit", "indices_daily", "risk
          **dict.fromkeys(("stocks_daily_adjusted", "dividends_reconciled", "dividends_unresolved"), ACTIONS),
          "algopack_tradestats_daily": ("download_algopack_eq_dev.py --backfill", "download_algopack_eq_dev.py --build"),
          "algopack_obstats_daily": ("download_algopack_eq_dev.py --backfill", "download_algopack_eq_dev.py --build"),
+         "cnyrub_daily": ("download_cnyrub_daily.py",),
+         "futoi_extended_daily": ("download_futoi_extended_daily.py",),
+         "algopack_hi2_daily": ("download_algopack_hi2_dev.py",),
          "futoi_daily": ("download_futoi_daily.py",),
          **dict.fromkeys(("rvi_daily", "gldrub_daily"), ("download_rvi_gldrub_daily.py --ca-file <MOEX_CA>",)),
          "lqdt_daily": ("download_lqdt_daily.py --ca-file <MOEX_CA>",),
@@ -116,9 +119,11 @@ def register_daily(names):
     print(f"Manifest: {len(previous['files'])} files")
 
 
-def main(*, register_algopack_eq=False, register_rvi_gldrub=False):
+def main(*, register_algopack_eq=False, register_rvi_gldrub=False, register_cny_futoi_hi2=False):
     if OUT.is_symlink() or OUT.is_junction() or OUT.parent.is_symlink() or OUT.parent.is_junction():
         raise ValueError("Linked data roots are not supported")
+    if register_cny_futoi_hi2:
+        return register_daily(("cnyrub_daily", "futoi_extended_daily", "algopack_hi2_daily"))
     if register_algopack_eq:
         return register_daily(("algopack_tradestats_daily", "algopack_obstats_daily"))
     if register_rvi_gldrub:
@@ -202,4 +207,6 @@ if __name__ == "__main__":
                        help="Register just the EQ daily pair without price analysis")
     group.add_argument("--register-rvi-gldrub", action="store_true",
                        help="Register only RVI and GLDRUB_TOM without price analysis")
+    group.add_argument("--register-cny-futoi-hi2", action="store_true",
+                       help="Register CNY, extended FUTOI and HI2 only")
     main(**vars(parser.parse_args()))

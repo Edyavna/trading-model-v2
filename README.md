@@ -20,6 +20,7 @@ updated: 2026-12-30
 
 [Снимки MOEX ISS и AlgoPack через AlpineProxy](docs/research/moex-forward-logger.md)
 [Снимки MOEX и справочники T-Invest](docs/research/forward-data-vacuum-v2.md)
+[ЦБ РФ, CNYRUB, FUTOI и HI2](docs/research/cbr-and-dev-hi2-futoi-cny.md)
 
 Исследовательская платформа для акций и деривативов MOEX. Версия v1 с историческими исследованиями и сборщиками остаётся в соседнем репозитории `ml-geek`. Код v2 размещается в `src/trading_model/`.
 

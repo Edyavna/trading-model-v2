@@ -42,3 +42,4 @@ htmlcov/
 opencode.jsonc
 .DS_Store
 Thumbs.db
+/tmp/hi2-dev/
