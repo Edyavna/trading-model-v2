@@ -40,7 +40,7 @@ try {
         if ([string]::IsNullOrWhiteSpace($env:MOEX_ALGOPACK_TOKEN)) { throw 'Invalid MOEX credential' }
     }
     $launcher = (Get-Command py.exe).Source
-    $arguments = "-3.13 -m uv run --locked python -m trading_model.live.collect_moex_forward --slot $Slot"
+    $arguments = "-3.13 -m uv run --locked python -m trading_model.live.collect_moex_forward --slot $Slot --extended"
     $stdout = Join-Path $dir "$Slot-$PID.out"
     $p = Start-Process -FilePath $launcher -ArgumentList $arguments -WorkingDirectory $root -WindowStyle Hidden -PassThru -RedirectStandardOutput $stdout
     # Windows PowerShell needs an open handle to retain ExitCode after waiting.

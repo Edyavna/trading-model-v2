@@ -31,6 +31,82 @@ MARKETS = {
 }
 
 
+EXTRA_TICKERS = ("GLDRUBF", "SBERF", "GAZPF", "MM", "RB", "SV", "Eu", "EURRUBF",
+                 "NR", "GL", "CC", "BT")
+ALGO = ("eq/tradestats", "eq/obstats", "eq/hi2", "fo/tradestats")
+ALGO_PATH = "datashop/algopack/"
+EXTRA_ISS = {
+    "forts_ropt": "engines/futures/markets/options/boards/ROPT/securities",
+    "bonds_tqob": "engines/stock/markets/bonds/boards/TQOB/securities",
+    "bonds_tqcb": "engines/stock/markets/bonds/boards/TQCB/securities",
+    "zcyc": "engines/stock/zcyc",
+    "rusfar": "statistics/engines/stock/markets/index/rusfar",
+    "sitenews": "sitenews",
+    "events": "events",
+}
+
+
+def additional(day, intraday):
+    for name, path in EXTRA_ISS.items():
+        only = "&iss.only=securities,marketdata" if path.endswith("/securities") else ""
+        yield name, ISS + path + ".json?iss.meta=off" + only
+    if intraday:
+        for ticker in EXTRA_TICKERS:
+            yield f"futoi_intraday/{ticker}", ISS + f"{FUTOI}/{ticker}.json?from={day}&till={day}&iss.meta=off"
+
+
+def algo_snapshot(client, folder, product, day, token):
+    name = "algopack/" + product.replace("/", "_") + "_latest"
+    url = APIM + ALGO_PATH + product + f".json?date={day}&latest=1&iss.meta=off"
+    pages = []
+    offset = 0
+    total = columns = None
+    stamps = []
+    seen = set()
+    error = None
+    while True:
+        suffix = f"_{offset}" if offset else ""
+        target = url + (f"&start={offset}" if offset else "")
+        page, obj = collect(client, folder, name + suffix, target, token)
+        pages.append(page)
+        if page["error"]:
+            error = page["error"]
+            break
+        try:
+            cursor = obj["data.cursor"]
+            index = dict(zip(map(str.lower, cursor["columns"]), cursor["data"][0], strict=True))
+            data = obj["data"]
+            fields = list(map(str.lower, data["columns"]))
+            if total is None:
+                total, columns = index["total"], fields
+            rows = data["data"]
+            if (index["index"] != offset or index["total"] != total or fields != columns
+                    or offset + len(rows) > total or not rows and offset < total
+                    or len(pages) > 100 or page["sha256"] in seen):
+                raise ValueError("Invalid cursor")
+            seen.add(page["sha256"])
+            time_index = fields.index("systime")
+            try:
+                current = [row[time_index] for row in rows]
+                for stamp in current:
+                    if not isinstance(stamp, str) or len(stamp) < 19:
+                        raise ValueError("Invalid timestamp")
+                    datetime.fromisoformat(stamp)
+            except ValueError:
+                error = "InvalidSystime"
+                break
+            stamps.extend(current)
+            offset += len(rows)
+            if offset == total:
+                break
+        except (KeyError, IndexError, TypeError, ValueError):
+            error = "InvalidCursor"
+            break
+    return name, dict(pages[0], pages=pages, error=error, row_count=offset,
+                      retries=sum(p["retries"] for p in pages), total=total,
+                      max_systime=max(stamps, default=None))
+
+
 def endpoints(day, intraday):
     yield "futoi_all_latest", ISS + FUTOI + ".json?iss.meta=off&latest=1"
     for name, path in MARKETS.items():
@@ -96,10 +172,10 @@ def save(path, obj):
     atomic(path, json.dumps(obj, ensure_ascii=False, indent=2).encode())
 
 
-def fetch(client, d, token):
+def fetch(client, d, token, *, guard=None):
     target = d["url"]
     headers = {}
-    if token and target.startswith(APIM + FUTOI):
+    if token and target.startswith((APIM + FUTOI, APIM + ALGO_PATH)):
         headers["Authorization"] = "Bearer " + token
     for attempt in range(3):
         d.update(http_status=None, server_date_header=None, received_at_utc=None, retries=attempt)
@@ -110,14 +186,15 @@ def fetch(client, d, token):
                 break
             client.reconnect()
         else:
-            transport.check_echo(token, r.headers)
+            raw = r.read()
+            transport.check_echo(guard or token, r.headers, raw)
             d.update(
                 http_status=r.status_code,
                 server_date_header=r.headers.get("Date"),
                 received_at_utc=now(),
             )
             if 200 <= r.status_code < 300:
-                return r.read()
+                return raw
             if attempt == 2 or not (r.status_code == 429 or 500 <= r.status_code < 600):
                 raise ValueError("HTTP failure")
         time.sleep(2**attempt)
@@ -162,10 +239,19 @@ def highlights(data, day=None):
         ]
         if values:
             result[sec] = next((v for v in values if v is not None), None)
+    for key, table in (("forts_ropt", "securities"), ("bonds_tqob", "securities"),
+                       ("bonds_tqcb", "securities"), ("zcyc", "yearyields"),
+                       ("rusfar", "analytics"), ("events", "events"), ("sitenews", "sitenews")):
+        if key in data:
+            result[key] = len(data[key][table]["data"]) if table in data[key] else None
+    if "forts_ropt" in data:
+        codes = {r.get("secid") for k in ("marketdata", "securities") for r in rows("fx_cets", k)}
+        for code in ("GLDRUB_TOM", "CNYRUB_TOM"):
+            result[code] = code in codes
     return result
 
 
-def collect(client, folder, name, url, token):
+def collect(client, folder, name, url, token, *, guard=None):
     if token and (name == "futoi_all_latest" or name.startswith("futoi_intraday/")):
         url = APIM + url.removeprefix(ISS)
     d = dict(
@@ -181,10 +267,10 @@ def collect(client, folder, name, url, token):
         error=None,
     )
     try:
-        raw = fetch(client, d, token)
+        raw = fetch(client, d, token, guard=guard)
         transport.check_echo(token, raw)
         obj = json.loads(raw.decode("utf-8-sig"))
-        transport.check_echo(token, json.dumps(obj, ensure_ascii=False))
+        transport.check_echo(guard or token, json.dumps(obj, ensure_ascii=False))
         file = name + ".json.gz"
         atomic(folder / file, gzip.compress(raw, mtime=0))
         d.update(file=file, raw_bytes=len(raw), sha256=hashlib.sha256(raw).hexdigest())
@@ -204,6 +290,12 @@ def collect(client, folder, name, url, token):
         if any("ERROR_MESSAGE" in t["columns"] for t in obj.values()):
             d["error"] = "MoexApiError"
             return d, {}
+        if name in EXTRA_ISS:
+            expected = {"zcyc": {"params", "yearyields"}, "events": {"events"},
+                        "sitenews": {"sitenews"}, "rusfar": {"analytics"}}
+            if not expected.get(name, {"securities", "marketdata"}) <= obj.keys():
+                d["error"] = "MissingTable"
+                return d, {}
         return d, obj
     except Exception as exc:
         if token and token in str(d["server_date_header"]):
@@ -219,6 +311,8 @@ def main(argv=None):
     )
     parser.add_argument("--date", type=date.fromisoformat)
     parser.add_argument("--include-intraday", action="store_true")
+    parser.add_argument("--extended", action="store_true")
+    parser.add_argument("--include-algopack", action="store_true")
     parser.add_argument("--ca-file", type=Path, default=CA)
     parser.add_argument("--output-dir", type=Path, default=Path("data/live_moex"))
     args = parser.parse_args(argv)
@@ -240,19 +334,49 @@ def main(argv=None):
     client = opener(args.ca_file)
     token = os.environ.get("MOEX_ALGOPACK_TOKEN", "").strip()
     datasets, objects = {}, {}
+    intraday = args.include_intraday or slot == "post_evening"
+    extended = args.extended
+    requested = args.include_algopack or (extended and slot in ("post_main", "post_evening"))
+    algo_status = "missing_token" if requested else "disabled"
+    algo_errors = 0
+    source = "algopack_apim" if token else "iss_public"
+    denied = None
     try:
-        for name, url in endpoints(day, args.include_intraday or slot == "post_evening"):
-            datasets[name], objects[name] = collect(client, folder, name, url, token)
+        targets = list(endpoints(day, intraday))
+        if extended:
+            targets.extend(additional(day, intraday))
+        for name, url in targets:
+            auth = token if not denied else ""
+            d, obj = collect(client, folder, name, url, auth, guard=token)
+            if (extended and auth and name == "futoi_all_latest"
+                    and d["http_status"] in (401, 403)):
+                denied = d["http_status"]
+                source = "iss_public"
+                d, obj = collect(client, folder, name, url, "", guard=token)
+            datasets[name], objects[name] = d, obj
+        if requested and token:
+            for product in ALGO:
+                name, d = algo_snapshot(client, folder, product, day, token)
+                datasets[name] = d
+                algo_errors += int(bool(d["error"]))
+            algo_status = "error" if algo_errors else "ok"
+            if not algo_errors and any(d["row_count"] == 0 for k, d in datasets.items()
+                                      if k.startswith("algopack/")):
+                algo_status = "empty"
     finally:
         client.close()
-    errors = sum(d["error"] is not None for d in datasets.values())
+    errors = sum(d["error"] is not None for d in datasets.values()) - algo_errors
+    info = highlights(objects, day)
+    if extended or requested:
+        info["algopack"] = algo_status
     summary = dict(
         transport_mode=transport.mode(),
         connections=client.connections if isinstance(client, ForwardClient) else None,
         retries=sum(d["retries"] for d in datasets.values()),
         seconds=round((datetime.now(UTC) - start).total_seconds(), 3),
         rows_written=sum(d["row_count"] for d in datasets.values()),
-        errors_count=errors,
+        errors_count=errors, algopack_errors=algo_errors, algopack_status=algo_status,
+        futoi_apim_denied=denied,
         status="error" if errors else "ok",
         slot=slot,
         snapshot_dir=str(folder),
@@ -267,8 +391,8 @@ def main(argv=None):
             finished_at_utc=finished,
             host_tz=start.astimezone().tzname(),
             datasets=datasets,
-            highlights=highlights(objects, day),
-            futoi_source="algopack_apim" if token else "iss_public",
+            highlights=info,
+            futoi_source=source,
         ),
     )
     save(
@@ -277,7 +401,7 @@ def main(argv=None):
             **summary,
             last_run_utc=finished,
             last_ok_utc=last if errors else finished,
-            datasets_ok=len(datasets) - errors,
+            datasets_ok=len(datasets) - errors - algo_errors,
         ),
     )
     print(json.dumps(summary))
