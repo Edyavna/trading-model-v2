@@ -57,9 +57,16 @@ def resolve(rows, spec):
     return item
 
 
+def profile_key(spec):
+    key = spec.get("profile_key", spec["ticker"])
+    if "profile_key" in spec and key != f"{spec['ticker']}_{spec['class_code']}":
+        raise ValueError("Invalid profile_key")
+    return key
+
+
 def coverage_error(instruments, extras):
     shares = sum(i.get("instrument_type", "share") == "share" for i in instruments.values())
-    return shares < 25 or any(x["ticker"] not in instruments for x in extras)
+    return shares < 25 or any(profile_key(x) not in instruments for x in extras)
 
 
 def warmup(client, day):
@@ -82,13 +89,13 @@ def warmup(client, day):
     specs = [dict(ticker=t, class_code="TQBR", instrument_type="share") for t in tickers]
     names = set(tickers)
     for spec in extras:
-        if spec["ticker"] in names:
+        if profile_key(spec) in names:
             raise ValueError("Duplicate instrument ticker")
         if (spec["instrument_type"] not in CATALOGS or not spec["class_code"]
                 or not isinstance(spec.get("tape_audit", True), bool)):
             raise ValueError("Invalid extra instrument")
         validate_windows(spec, settings)
-        names.add(spec["ticker"])
+        names.add(profile_key(spec))
     base = client.call("InstrumentsService/Shares", {"instrumentStatus": "INSTRUMENT_STATUS_BASE"})
     catalogs, instruments = {}, {}
     for spec in specs + extras:
@@ -101,7 +108,7 @@ def warmup(client, day):
             rows = catalogs[kind]
         item = resolve(rows, spec)
         if item:
-            instruments[spec["ticker"]] = item
+            instruments[profile_key(spec)] = item
     missing_extra = sorted(names - set(tickers) - instruments.keys())
     account = os.getenv("TINVEST_PAPER_ACCOUNT_ID")
     account_checked = False

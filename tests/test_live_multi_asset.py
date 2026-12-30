@@ -202,7 +202,9 @@ def test_pinned_live_config():
     assert len(settings["tickers"]) == 30
     assert [(x["ticker"], x["class_code"], x["uid"], x["tape_audit"]) for x in extras] == [
         ("LQDT", "TQBR", "8b348584-5f4b-4583-aa7a-313a31b01641", True),
-        ("GLDRUB_TOM", "CETS", "258e2b93-54e8-4f2d-ba3d-a507c47e3ae2", True)]
+        ("GLDRUB_TOM", "CETS", "258e2b93-54e8-4f2d-ba3d-a507c47e3ae2", True),
+        ("SBMX", "TQBR", "f4f153b0-a730-44e7-b1f5-9c5229536df7", True),
+        ("LQDT", "SPBRU", "a240edc6-a605-44b3-9801-37b9f7c3d1ff", False)]
     for x in extras:
         record = dict(ticker=x["ticker"], uid=x["uid"], classCode=x["class_code"],
                       currency="rub", nominal={"units": "1"}, lot=1)
@@ -299,7 +301,7 @@ def test_scheduled_calls(monkeypatch, tmp_path):
     for spec in extras:
         record = dict(uid=spec["uid"], lot=1, currency="rub", nominal={"units": "1"},
                       ticker=spec["ticker"], classCode=spec["class_code"])
-        items[spec["ticker"]] = w.resolve([record], spec)
+        items[w.profile_key(spec)] = w.resolve([record], spec)
     gold = items["GLDRUB_TOM"]["uid"]
     fund = items["LQDT"]["uid"]
     calls = []
@@ -331,12 +333,47 @@ def test_scheduled_calls(monkeypatch, tmp_path):
         print(begin, end, len(batch), batch.count(gold), batch.count(fund))
         assert batch.count(fund) > 0
         assert batch.count(gold) == (0 if begin == "19:05" else batch.count(fund))
-        assert len(batch) == (31 if begin == "19:05" else 32) * batch.count(fund)
-    assert result == (106 * 32 + 26 * 31, 0, 0)
+        assert len(batch) == (33 if begin == "19:05" else 34) * batch.count(fund)
+    assert result == (106 * 34 + 26 * 33, 0, 0)
     assert items["GLDRUB_TOM"]["windows_msk"] == settings["windows_msk"][:4]
     calls.clear()
-    assert asyncio.run(l2.run_windows(settings, DAY, items, True)) == (32, 0, 0)
+    assert asyncio.run(l2.run_windows(settings, DAY, items, True)) == (34, 0, 0)
     assert ("19:30", gold) in calls
     del items["GLDRUB_TOM"]
     evening = dict(settings, windows_msk=[["19:30", "19:30"]])
-    assert asyncio.run(l2.run_windows(evening, DAY, items, False)) == (31, 1, 0)
+    assert asyncio.run(l2.run_windows(evening, DAY, items, False)) == (33, 1, 0)
+
+
+def test_two_venues(config, tmp_path, monkeypatch):
+    from trading_model.live.collect_short_availability import share_universe
+
+    monkeypatch.setattr(l2, "utc_now", lambda: NOW)
+    specs = [dict(ETF, uid="other", class_code="TQBR"),
+             dict(ETF, profile_key="LQDT_SPBRU", tape_audit=False)]
+    items = config(Client(), specs)["instruments"]
+    assert set(share_universe(items)) == {"SBER"}
+    rows = []
+    for key, depth in [("LQDT", 2), ("LQDT_SPBRU", 8)]:
+        data = book()
+        data["bids"][0]["quantity"] = depth
+        rows.append(l2._row(data, key, items[key], "10:00", NOW))
+    assert [r["uid"] for r in rows] == ["other", "fund"]
+    append_rows(tmp_path / "raw" / str(DAY) / "orderbook_l2.jsonl", rows)
+    assert compact(DAY, tmp_path) == 2
+    output = tmp_path / "profile.parquet"
+    assert build(tmp_path, output) == 16
+    frame = pl.read_parquet(output).filter(pl.col("side") == "sell")
+    limits = dict(frame.select("secid", "max_order_rub_l2").iter_rows())
+    print(limits)
+    assert limits == pytest.approx({"LQDT": 9485 * 2 * .15, "LQDT_SPBRU": 9485 * 8 * .15})
+    client = Client()
+
+    def history(day, uid):
+        client.calls.append(uid)
+        return tape("LQDT_TQBR")
+
+    client.history = history
+    assert audit(client, DAY, items, tmp_path) == (6, 0)
+    assert client.calls == ["other"]
+    report = json.loads((tmp_path / "execution_audit" / f"{DAY}.json").read_text())
+    assert report["skipped_tape_audit"] == ["LQDT_SPBRU"]

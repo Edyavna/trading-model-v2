@@ -1,7 +1,7 @@
 ---
 date: 2026-12-30
 date_kind: created
-updated: 2026-12-30
+updated: 2026-12-31
 ---
 
 # L2 для фондов и золота
@@ -135,3 +135,16 @@ valid=false, orderbook_ts_utc=null, quote_age_ms=null, время приёма �
 При отсутствии любых пригодных наблюдений по-прежнему действует EmptyProfile.
 См. [тесты](../../tests/test_live_multi_asset.py) test_unstamped_empty_pipeline,
 test_unstamped_nonempty, test_bad_windows, test_window_cache и test_scheduled_calls.
+
+## Расширение 31.12.2026
+
+[MOEX](https://www.moex.com/n103683) допускает SBMX вечером с 25.08.2026 с 19:00 до 23:50.
+SBMX TQBR с лентой и LQDT SPBRU без сверки с лентой MOEX добавлены во все окна.
+В [конфигурации](../../configs/live.json) ключ LQDT сохранён за TQBR.
+Для SPBRU warmup ищет исходный ticker по classCode и UID, но отдаёт profile_key
+LQDT_SPBRU как secid. Он разделяет JSONL, дедупликацию, аудит и группы профиля.
+Шорты только для 30 акций. Тест test_two_venues сравнивает глубины при одинаковом времени.
+В test_scheduled_calls 106 × 34 и 26 × 33 без вечернего золота, всего 4462.
+При восьми слотах нужно пять волн, бюджет 50 из 60 с, в среднем до 10 с на волну
+включая повторы. Запас расписания 10 с до учёта записи. Фактическая задержка неизвестна.
+Живых запросов 31.12 не было. N_trials = 0.

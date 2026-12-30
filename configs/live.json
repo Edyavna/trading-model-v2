@@ -5,7 +5,11 @@
      "uid": "8b348584-5f4b-4583-aa7a-313a31b01641", "currency": "rub", "tape_audit": true},
     {"ticker": "GLDRUB_TOM", "instrument_type": "currency", "class_code": "CETS",
      "uid": "258e2b93-54e8-4f2d-ba3d-a507c47e3ae2", "currency": "rub", "tape_audit": true,
-     "windows_msk": [["09:58", "10:20"], ["12:00", "12:30"], ["15:00", "15:30"], ["18:20", "18:40"]]}
+     "windows_msk": [["09:58", "10:20"], ["12:00", "12:30"], ["15:00", "15:30"], ["18:20", "18:40"]]},
+    {"ticker": "SBMX", "instrument_type": "etf", "class_code": "TQBR",
+     "uid": "f4f153b0-a730-44e7-b1f5-9c5229536df7", "currency": "rub", "tape_audit": true},
+    {"ticker": "LQDT", "profile_key": "LQDT_SPBRU", "instrument_type": "etf", "class_code": "SPBRU",
+     "uid": "a240edc6-a605-44b3-9801-37b9f7c3d1ff", "currency": "rub", "tape_audit": false}
   ],
   "depth_fraction": 0.15,
   "excluded_sessions": ["2026-12-16"],
