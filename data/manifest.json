@@ -4114,6 +4114,33 @@
       "commands": [
         "uv run --locked python scripts/collectors/download_rvi_gldrub_daily.py --ca-file <MOEX_CA>"
       ]
+    },
+    {
+      "path": "data/processed/cnyrub_daily.parquet",
+      "sha256": "5e31cdd68345eefd9c15d5e8bed45a99c557f1c9a87f64151bc8c5e7a4b2174a",
+      "kind": "daily_or_reference",
+      "rows": 1271,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_cnyrub_daily.py"
+      ]
+    },
+    {
+      "path": "data/processed/futoi_extended_daily.parquet",
+      "sha256": "5dcf6c30550fc7899473b397ad9d129c2ba706c25800f5306cb1264a0539dab8",
+      "kind": "daily_or_reference",
+      "rows": 6883,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_futoi_extended_daily.py"
+      ]
+    },
+    {
+      "path": "data/processed/algopack_hi2_daily.parquet",
+      "sha256": "fd935b6c3d0d67816e1075043d88d690d11a9cb05a87722718da53fa74a7874e",
+      "kind": "daily_or_reference",
+      "rows": 995324,
+      "commands": [
+        "uv run --locked python scripts/collectors/download_algopack_hi2_dev.py"
+      ]
     }
   ]
 }

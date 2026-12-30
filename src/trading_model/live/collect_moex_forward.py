@@ -243,7 +243,7 @@ def highlights(data, day=None):
                        ("bonds_tqcb", "securities"), ("zcyc", "yearyields"),
                        ("rusfar", "analytics"), ("events", "events"), ("sitenews", "sitenews")):
         if key in data:
-            result[key] = len(data[key][table]["data"]) if table in data[key] else None
+            result["rusfar_rows" if key == "rusfar" else key] = len(data[key][table]["data"]) if table in data[key] else None
     if "forts_ropt" in data:
         codes = {r.get("secid") for k in ("marketdata", "securities") for r in rows("fx_cets", k)}
         for code in ("GLDRUB_TOM", "CNYRUB_TOM"):
