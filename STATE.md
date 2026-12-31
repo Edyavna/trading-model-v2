@@ -6,7 +6,7 @@ updated: 2026-12-31
 
 # Состояние ML Geek v2
 
-[H-057. SBMX, золото и LQDT](docs/research/h057-core-sbmx-gold-lqdt-stage2-protocol.md) — предрегистрация Stage 2, 0 попыток.
+[H-057. SBMX, золото и LQDT](docs/research/h057-core-sbmx-gold-lqdt-stage2-protocol.md#результаты) — `inconclusive`, 5/5 на stress при 1 млн ₽. Sharpe 0,789464, при 100 тыс. ₽ 0,742554. Без допуска.
 
 [H-056. SBMX / IMOEXF](docs/research/h056-sbmx-imoexf-carry-stage2-protocol.md#результаты) — `carry-20261231-dev`, `stage2_fail`. Sharpe 0,402, отставание от LQDT в 2024 году. Без допуска.
 
@@ -46,5 +46,5 @@ Stage 1 без допуска. [H-027–044](docs/research/governance-history.md
 <!-- registry:start -->
 ## Реестр экспериментов
 
-Прогонов: 23. `N_trials=66`.
+Прогонов: 24. `N_trials=67`.
 <!-- registry:end -->
